@@ -489,21 +489,21 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
       {/* Main Content Area */}
       <div className="kodrati-drawer-depth-target flex min-w-0 flex-1 flex-col lg:pl-[244px]">
         {/* Top Sticky Header Bar with Frosted Glass Blur (z-40 above Sidebar z-30 & KPI z-20) */}
-        <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-slate-200/85 bg-white/85 px-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)] backdrop-blur-xl sm:px-6 lg:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+        <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-1.5 border-b border-slate-200/85 bg-white/90 px-2.5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] backdrop-blur-xl sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Buka menu navigasi"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
 
             {/* Global Search Pill */}
-            <div className="relative w-full max-w-md">
+            <div className="relative min-w-0 flex-1 sm:max-w-md">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400 sm:left-3.5"
                 aria-hidden="true"
               />
               <input
@@ -515,17 +515,17 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
                   setSearchQuery(e.target.value);
                   setSearchOpen(true);
                 }}
-                placeholder="Cari produk, program, investasi, atau informasi..."
+                placeholder="Cari produk, program, investasi..."
                 aria-label="Pencarian global KODRATI"
-                className="h-10 w-full rounded-full border border-slate-200 bg-slate-50 pr-14 pl-10 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-kodrati-blue focus:bg-white focus:outline-none"
+                className="h-10 w-full min-w-0 rounded-full border border-slate-200 bg-slate-50 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-kodrati-blue focus:bg-white focus:outline-none sm:pr-14 sm:pl-10"
               />
               <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 sm:inline-block">
                 Ctrl K
               </kbd>
 
-              {/* Global Search Popover */}
+              {/* Global Search Popover — Full-width inset on mobile so it never clips! */}
               {searchOpen && searchQuery.trim().length >= 2 && (
-                <div className="absolute top-12 right-0 left-0 z-40 max-h-[70vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+                <div className="fixed inset-x-3 top-[68px] z-50 max-h-[70vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:left-0">
                   {searchLoading ? (
                     <div className="flex items-center gap-2 p-3 text-xs text-slate-500">
                       <Loader2 className="h-4 w-4 animate-spin text-kodrati-blue" />
@@ -624,8 +624,22 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
             </div>
           </div>
 
+          {/* Click-outside backdrop when any topbar popover is open */}
+          {(notifOpen || msgOpen || profileOpen || (searchOpen && searchQuery.trim().length >= 2)) && (
+            <div
+              aria-hidden="true"
+              className="fixed inset-0 z-30 bg-slate-950/15 sm:bg-transparent"
+              onClick={() => {
+                setNotifOpen(false);
+                setMsgOpen(false);
+                setProfileOpen(false);
+                setSearchOpen(false);
+              }}
+            />
+          )}
+
           {/* Right Header Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <div className="relative z-40 flex shrink-0 items-center gap-0.5 sm:gap-2">
             {/* Notifications */}
             <div className="relative">
               <button
@@ -636,19 +650,20 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
                   setNotifOpen((v) => !v);
                   setMsgOpen(false);
                   setProfileOpen(false);
+                  setSearchOpen(false);
                 }}
-                className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:h-11 sm:w-11"
               >
                 <Bell className="h-5 w-5" strokeWidth={1.85} aria-hidden="true" />
                 {unreadNotifs > 0 && (
-                  <span className="tabular-nums absolute top-1.5 right-1.5 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-kodrati-crimson px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                  <span className="tabular-nums absolute top-1 right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-kodrati-crimson px-1 text-[10px] font-bold text-white ring-2 ring-white sm:top-1.5 sm:right-1.5">
                     {unreadNotifs}
                   </span>
                 )}
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+                <div className="fixed inset-x-3 top-[68px] z-50 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-80">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                     <h2 className="text-sm font-bold text-slate-900">Notifikasi</h2>
                     {unreadNotifs > 0 && (
@@ -693,12 +708,13 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
                 setNotifOpen(false);
                 setMsgOpen(false);
                 setProfileOpen(false);
+                setSearchOpen(false);
               }}
-              className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:h-11 sm:w-11"
             >
               <ShoppingCart className="h-5 w-5" strokeWidth={1.85} aria-hidden="true" />
               {cartCount > 0 && (
-                <span className="tabular-nums absolute top-1.5 right-1.5 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-kodrati-crimson px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                <span className="tabular-nums absolute top-1 right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-kodrati-crimson px-1 text-[10px] font-bold text-white ring-2 ring-white sm:top-1.5 sm:right-1.5">
                   {cartCount}
                 </span>
               )}
@@ -714,19 +730,20 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
                   setMsgOpen((v) => !v);
                   setNotifOpen(false);
                   setProfileOpen(false);
+                  setSearchOpen(false);
                 }}
-                className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:h-11 sm:w-11"
               >
                 <MessageSquare className="h-5 w-5" strokeWidth={1.85} aria-hidden="true" />
                 {unreadMsgs > 0 && (
-                  <span className="tabular-nums absolute top-1.5 right-1.5 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-kodrati-crimson px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                  <span className="tabular-nums absolute top-1 right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-kodrati-crimson px-1 text-[10px] font-bold text-white ring-2 ring-white sm:top-1.5 sm:right-1.5">
                     {unreadMsgs}
                   </span>
                 )}
               </button>
 
               {msgOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+                <div className="fixed inset-x-3 top-[68px] z-50 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-80">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                     <h2 className="text-sm font-bold text-slate-900">Pesan & Komunikasi</h2>
                     {unreadMsgs > 0 && (
@@ -772,8 +789,9 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
                   setProfileOpen((v) => !v);
                   setNotifOpen(false);
                   setMsgOpen(false);
+                  setSearchOpen(false);
                 }}
-                className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-1 text-left transition hover:bg-slate-100"
+                className="flex min-h-[40px] items-center gap-2 rounded-xl px-1 py-1 text-left transition hover:bg-slate-100 sm:min-h-[44px] sm:gap-2.5 sm:px-2"
               >
                 <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 border-slate-200 bg-slate-100 shadow-xs">
                   <img
@@ -794,7 +812,7 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-w-[92vw] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+                <div className="fixed inset-x-3 top-[68px] z-50 max-h-[78dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-80">
                   <div className="border-b border-slate-100 pb-2.5">
                     <p className="text-sm font-bold text-slate-900">{user.fullName}</p>
                     <p className="tabular-nums text-xs text-slate-500">
@@ -901,10 +919,10 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
         </main>
       </div>
 
-      {/* Mobile Floating Dock Bottom Navigation Bar (Max 5 Top-Level Items — WCAG & ui-ux-pro-max P9) */}
+      {/* Mobile Flush Bottom Navigation Bar (Zero Content Peeking Underneath) */}
       <nav
         aria-label="Navigasi Cepat Mobile"
-        className="fixed right-2.5 bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-2.5 z-30 flex items-center justify-around rounded-2xl border border-slate-200/90 bg-white/92 px-2 py-1.5 shadow-[0_12px_28px_-6px_rgba(10,34,64,0.22),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200/90 bg-white/96 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(10,34,64,0.08)] backdrop-blur-xl lg:hidden"
       >
         {[
           { href: "/", label: "Beranda", icon: Home },
