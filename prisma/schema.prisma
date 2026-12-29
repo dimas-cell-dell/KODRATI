@@ -1,0 +1,492 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model RegionalUnit {
+  id             String   @id @default(cuid())
+  code           String   @unique
+  name           String
+  province       String
+  city           String
+  address        String
+  isHeadquarters Boolean  @default(false)
+  status         String   @default("ACTIVE")
+  createdAt      DateTime @default(now())
+
+  members  MemberProfile[]
+  products Product[]
+  orders   Order[]
+  projects CrowdfundingProject[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  phone        String
+  avatarInitials String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  memberProfile        MemberProfile?
+  roles                RoleAssignment[]
+  savingsAccounts      SavingsAccount[]
+  transactions         SavingsTransaction[]
+  producedProducts     Product[]
+  buyerOrders          Order[]                    @relation("BuyerOrders")
+  logisticsOrders      Order[]                    @relation("LogisticsOrders")
+  stageControls        OrderStageControl[]
+  participations       ProjectParticipation[]
+  eventRegistrations   EventRegistration[]
+  governanceVotes      GovernanceVote[]
+  coiDeclarations      ConflictOfInterestDeclaration[]
+  notifications        Notification[]
+  sentMessages         Message[]                  @relation("SentMessages")
+  receivedMessages     Message[]                  @relation("ReceivedMessages")
+  cartItems            CartItem[]
+  privacyRequests      PrivacyRequest[]
+  auditLogs            AuditLog[]
+}
+
+model MemberProfile {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  memberNumber      String   @unique
+  status            String   @default("ACTIVE") // ACTIVE | PENDING | SUSPENDED
+  stakeholderGroup  String   // PRODUSEN | PEMASOK_PEDAGANG | DISTRIBUTOR_JASA | PENGOLAH_UMKM | PENGEMBANGAN_USAHA
+  regionalUnitId    String
+  joinedAt          DateTime
+  tierLevel         String   @default("SILVER") // BRONZE | SILVER | GOLD | PLATINUM
+  pointsBalance     Int      @default(0)
+  koinMerahPutih    Int      @default(0)
+  nikMasked         String
+  npwpMasked        String?
+  bankName          String
+  bankAccountMasked String
+  pdpConsentAt      DateTime?
+  pdpMarketingOptIn Boolean  @default(false)
+  kycVerified       Boolean  @default(true)
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  regionalUnit RegionalUnit @relation(fields: [regionalUnitId], references: [id])
+
+  @@index([stakeholderGroup])
+  @@index([regionalUnitId])
+}
+
+model RoleAssignment {
+  id          String   @id @default(cuid())
+  userId      String
+  role        String   // ANGGOTA | PENGURUS_PUSAT | KEPALA_DIREKTORAT | UNIT_DAERAH | PENGAWAS | SPI | MITRA_LOGISTIK | PEMBINA
+  directorate String?  // KEANGGOTAAN_SDM | KERJASAMA_RISIKO_LEGAL | KEUANGAN_OPERASI | USAHA_PUSAT_LABA | TEKNOLOGI_PRODUK | MARKETING | INVESTASI_USAHA | PENDIDIKAN
+  title       String
+  isPrimary   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([role])
+}
+
+model SavingsAccount {
+  id            String   @id @default(cuid())
+  userId        String
+  accountType   String   // SIMPANAN_POKOK | SIMPANAN_WAJIB | TABUNGAN_ANGGOTA | TABUNGAN_PENDIDIKAN | TABUNGAN_HARI_RAYA | TABUNGAN_KESEHATAN | TABUNGAN_KUSTOM
+  capitalBucket String   // MODAL_SENDIRI | ALOKASI_SUKARELA_ANGGOTA
+  name          String
+  balance       Float    @default(0)
+  targetAmount  Float?
+  autoDebitDay  Int?
+  status        String   @default("AKTIF") // AKTIF | LANCAR | TERCATAT | MENUNGGAK
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions SavingsTransaction[]
+
+  @@index([userId])
+  @@index([accountType])
+}
+
+model SavingsTransaction {
+  id             String   @id @default(cuid())
+  idempotencyKey String   @unique
+  userId         String
+  accountId      String?
+  txType         String   // SIMPANAN_POKOK | SIMPANAN_WAJIB | TABUNGAN_SETOR | TABUNGAN_TARIK | MARKETPLACE | CROWDFUNDING | BAYAR | TRANSFER | POIN_BONUS | POIN_REDEEM
+  direction      String   // CREDIT | DEBIT
+  amount         Float    @default(0)
+  pointsDelta    Int      @default(0)
+  balanceBefore  Float    @default(0)
+  balanceAfter   Float    @default(0)
+  paymentChannel String   // VA_BCA | VA_MANDIRI | VA_BRI | QRIS | INTERNAL_POS | BANK_TRANSFER | POIN_SISTEM
+  referenceCode  String   @unique
+  status         String   @default("BERHASIL") // BERHASIL | MENUNGGU | GAGAL
+  title          String
+  description    String
+  createdAt      DateTime @default(now())
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account SavingsAccount? @relation(fields: [accountId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([txType])
+}
+
+model LedgerEntry {
+  id                String   @id @default(cuid())
+  txGroupId         String
+  accountCode       String
+  accountName       String
+  capitalInstrument String   // MODAL_SENDIRI | PINJAMAN_MITRA | MODAL_PENYERTAAN | OPERASIONAL
+  debit             Float    @default(0)
+  credit            Float    @default(0)
+  memo              String
+  createdAt         DateTime @default(now())
+
+  @@index([txGroupId])
+  @@index([capitalInstrument])
+}
+
+model CapitalInstrument {
+  id               String    @id @default(cuid())
+  instrumentType   String    // MODAL_SENDIRI | PINJAMAN_MITRA | MODAL_PENYERTAAN
+  name             String
+  counterparty     String
+  amount           Float
+  schemeDetail     String
+  maturityDate     DateTime?
+  status           String    @default("AKTIF")
+  notes            String
+  createdAt        DateTime  @default(now())
+
+  @@index([instrumentType])
+}
+
+model Product {
+  id               String   @id @default(cuid())
+  sku              String   @unique
+  name             String
+  category         String   // KOPI_NUSANTARA | HASIL_PERTANIAN | KERAJINAN | OLAHAN_UMKM | BAHAN_BAKU_B2B
+  description      String
+  unit             String
+  retailPrice      Float
+  wholesalePrice   Float
+  minWholesaleQty  Int      @default(10)
+  hppEstimate      Float
+  stock            Int      @default(0)
+  qcStatus         String   @default("LOLOS_QC") // LOLOS_QC | MENUNGGU_QC | PERLU_REVISI
+  revenueModel     String   @default("TRADING_MARGIN") // TRADING_MARGIN | MARKETING_COMMISSION
+  commissionRate   Float    @default(0.1)
+  producerId       String
+  regionalUnitId   String
+  imageUrl         String
+  discountPercent  Int      @default(0)
+  isPromo          Boolean  @default(false)
+  rating           Float    @default(4.8)
+  soldCount        Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  producer     User         @relation(fields: [producerId], references: [id])
+  regionalUnit RegionalUnit @relation(fields: [regionalUnitId], references: [id])
+  orderItems   OrderItem[]
+  cartItems    CartItem[]
+
+  @@index([category])
+  @@index([regionalUnitId])
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model Order {
+  id                 String    @id @default(cuid())
+  orderNumber        String    @unique
+  buyerId            String
+  buyerLabel         String
+  regionalUnitId     String
+  channel            String    @default("B2C_ANGGOTA") // B2C_ANGGOTA | B2B_KONSOLIDASI
+  revenueModel       String    @default("TRADING_MARGIN") // TRADING_MARGIN | MARKETING_COMMISSION
+  subtotal           Float
+  hppTotal           Float
+  distributionCost   Float     @default(15000)
+  marginAmount       Float
+  totalAmount        Float
+  currentStage       String    @default("PO") // PO | QC_RECEIPT | SHIPMENT_POD | INVOICE_AGING | RECONCILIATION
+  paymentStatus      String    @default("BELUM_LUNAS") // BELUM_LUNAS | LUNAS | JATUH_TEMPO
+  paymentMethod      String    @default("VA_BCA")
+  dueDate            DateTime
+  logisticsPartnerId String?
+  waybillNumber      String?
+  shipmentStatus     String    @default("MENUNGGU_JEMPUT") // MENUNGGU_JEMPUT | DIJEMPUT | DI_HUB_QC | DALAM_PENGIRIMAN | TERKIRIM
+  shippingAddress    String
+  podReceiverName    String?
+  podNotes           String?
+  podDeliveredAt     DateTime?
+  podSignatureCode   String?
+  podPhotoUrl        String?
+  podPhotoName       String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  buyer            User                @relation("BuyerOrders", fields: [buyerId], references: [id])
+  logisticsPartner User?               @relation("LogisticsOrders", fields: [logisticsPartnerId], references: [id])
+  regionalUnit     RegionalUnit        @relation(fields: [regionalUnitId], references: [id])
+  items            OrderItem[]
+  stageControls    OrderStageControl[]
+
+  @@index([currentStage])
+  @@index([buyerId])
+  @@index([logisticsPartnerId])
+}
+
+model OrderItem {
+  id        String @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  unitPrice Float
+  hppUnit   Float
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+}
+
+model OrderStageControl {
+  id            String   @id @default(cuid())
+  orderId       String
+  stage         String   // PO | QC_RECEIPT | SHIPMENT_POD | INVOICE_AGING | RECONCILIATION
+  status        String   // COMPLETED | REJECTED | PENDING
+  actorId       String
+  actorRole     String
+  notes             String
+  qcPassedQty       Int?
+  qcRejectedQty     Int?
+  evidenceType      String?
+  evidenceRef       String?
+  evidencePhotoUrl  String?
+  evidencePhotoName String?
+  completedAt       DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actor User  @relation(fields: [actorId], references: [id])
+
+  @@index([orderId])
+}
+
+model CrowdfundingProject {
+  id                 String   @id @default(cuid())
+  slug               String   @unique
+  title              String
+  sector             String
+  regionalUnitId     String
+  targetAmount       Float
+  collectedAmount    Float    @default(0)
+  minParticipation   Float    @default(100000)
+  tenorMonths        Int
+  projectedYieldNote String   // Non-fixed performance-based sharing note
+  riskLevel          String   // RENDAH | MENENGAH | TERUKUR
+  feasibilitySummary String
+  progressNote       String
+  status             String   @default("OPEN") // OPEN | FUNDED | RUNNING | COMPLETED
+  imageUrl           String
+  deadline           DateTime
+  createdAt          DateTime @default(now())
+
+  regionalUnit   RegionalUnit           @relation(fields: [regionalUnitId], references: [id])
+  participations ProjectParticipation[]
+}
+
+model ProjectParticipation {
+  id            String   @id @default(cuid())
+  projectId     String
+  userId        String
+  amount        Float
+  agreementCode String   @unique
+  agreedAt      DateTime @default(now())
+  status        String   @default("TERCATAT")
+
+  project CrowdfundingProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([userId])
+}
+
+model ProgramEvent {
+  id              String   @id @default(cuid())
+  title           String
+  category        String   // PELATIHAN | WEBINAR | RAPAT_KELOMPOK | RAT | SOSIAL
+  dateLabel       String
+  eventDate       DateTime
+  mode            String
+  location        String
+  directorate     String
+  quota           Int
+  registeredCount Int      @default(0)
+  pointsReward    Int      @default(50)
+  imageUrl        String
+  description     String
+  createdAt       DateTime @default(now())
+
+  registrations EventRegistration[]
+}
+
+model EventRegistration {
+  id            String   @id @default(cuid())
+  eventId       String
+  userId        String
+  ticketCode    String   @unique
+  attended      Boolean  @default(false)
+  certificateNo String?
+  registeredAt  DateTime @default(now())
+
+  event ProgramEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+}
+
+model GovernanceProposal {
+  id          String   @id @default(cuid())
+  title       String
+  level       String   // KELOMPOK_PIHAK | RAT_PARIPURNA
+  summary     String
+  status      String   @default("AKTIF") // AKTIF | DITUTUP
+  closesAt    DateTime
+  createdAt   DateTime @default(now())
+
+  votes GovernanceVote[]
+}
+
+model GovernanceVote {
+  id               String   @id @default(cuid())
+  proposalId       String
+  userId           String
+  stakeholderGroup String
+  choice           String   // SETUJU | TIDAK_SETUJU | ABSTAIN
+  votedAt          DateTime @default(now())
+
+  proposal GovernanceProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([proposalId, userId])
+}
+
+model ConflictOfInterestDeclaration {
+  id           String   @id @default(cuid())
+  userId       String
+  roleTitle    String
+  relatedParty String
+  description  String
+  mitigation   String
+  status       String   @default("TERVERIFIKASI_SPI")
+  declaredAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RiskItem {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  category    String   // PIUTANG | STOK | PINJAMAN_MITRA | KONFLIK_KEPENTINGAN | KEPATUHAN_IZIN | KEAMANAN_PDP
+  title       String
+  severity    String   // RENDAH | SEDANG | TINGGI
+  indicator   String
+  threshold   String
+  mitigation  String
+  ownerDir    String
+  status      String   @default("TERKENDALI") // TERKENDALI | PANTAU | ESKALASI
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditFinding {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  title        String
+  directorate  String
+  severity     String    // MINOR | MAYOR | KRITIKAL
+  description  String
+  capaPlan     String
+  status       String    @default("TERBUKA") // TERBUKA | PROSES_CAPA | SELESAI
+  reportedTo   String    @default("Pengawas Independen")
+  dueDate      DateTime
+  createdAt    DateTime  @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorName  String
+  actorRole  String
+  action     String
+  entityType String
+  entityId   String
+  beforeJson String?
+  afterJson  String?
+  ipAddress  String   @default("127.0.0.1")
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([createdAt])
+  @@index([entityType])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  category  String   // SIMPANAN | MARKETPLACE | CROWDFUNDING | PROGRAM | TATA_KELOLA
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
+
+model Message {
+  id          String   @id @default(cuid())
+  senderId    String
+  recipientId String
+  subject     String
+  body        String
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  sender    User @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, isRead])
+}
+
+model PrivacyRequest {
+  id          String   @id @default(cuid())
+  userId      String
+  requestType String   // UNDUH_DATA | KOREKSI_DATA | CABUT_MARKETING | PENGADUAN_PDP
+  details     String
+  status      String   @default("DIPROSES")
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

@@ -1,0 +1,413 @@
+@import "tailwindcss";
+
+@theme {
+  /* Semantic KODRATI Cooperative Palette — Exact Gambar 2 Contract */
+  --color-kodrati-navy: #0A2240;
+  --color-kodrati-navy-hover: #0E2F59;
+  --color-kodrati-navy-light: #133B6E;
+  --color-kodrati-blue: #2563EB;
+  --color-kodrati-blue-hover: #1D4ED8;
+  --color-kodrati-crimson: #DC2626;
+  --color-kodrati-crimson-hover: #B91C1C;
+  --color-kodrati-amber: #EA580C;
+  --color-kodrati-amber-hover: #C2410C;
+  --color-kodrati-gold: #D4A017;
+  --color-kodrati-gold-bright: #F59E0B;
+  --color-kodrati-gold-light: #F5C451;
+  --color-kodrati-gold-mid: #D97706;
+  --color-kodrati-gold-dark: #B45309;
+  --color-kodrati-teal: #0F766E;
+  --color-kodrati-rose: #E11D48;
+  --color-kodrati-purple: #9333EA;
+  --color-kodrati-canvas: #EEF3F9;
+}
+
+:root {
+  --color-sidebar-bg: #0A2240;
+  --color-sidebar-bg-end: #0E2F59;
+  --color-sidebar-active: #1E60D5;
+  --color-sidebar-active-end: #2563EB;
+  --color-canvas: #EEF3F9;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F8FAFC;
+  --color-border: #E2E8F0;
+  --color-ink-primary: #0F172A;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748B;
+  --color-hero-navy: #0B2545;
+  --color-gold: #D4A017;
+  --color-gold-bright: #F59E0B;
+  --color-gold-soft: #FFFDF5;
+  --color-gold-surface-start: #FFFDF5;
+  --color-gold-surface-end: #FEF3C7;
+  --color-crimson: #DC2626;
+  --color-crimson-hover: #B91C1C;
+  --color-emerald: #0F766E;
+  --color-emerald-card: #0D6E4E;
+  --color-emerald-bright: #16A34A;
+  --color-amber: #EA580C;
+  --color-blue: #2563EB;
+  --color-teal: #0F766E;
+  --color-purple-icon: #9333EA;
+  --color-sky-blend: #E0F2FE;
+  --color-cream-blend: #FFF8EE;
+
+  /* 3D Chart & Emblem Semantic Surface Tokens */
+  --chart-grid: #E2E8F0;
+  --chart-axis: #CBD5E1;
+  --chart-connector: #94A3B8;
+  --chart-tick: #475569;
+  --chart-tick-muted: #64748B;
+  --chart-dot-stroke: #FFFFFF;
+
+  --chart-gold-top: #FBBF24;
+  --chart-gold-bottom: #B45309;
+  --chart-gold-cap: #FDE68A;
+  --chart-gold-cap-hi: #FEF08A;
+  --chart-gold-side: #92400E;
+  --chart-gold-pale: #FEF9C3;
+
+  --chart-navy-top: #2563EB;
+  --chart-navy-deep: #1D4ED8;
+  --chart-navy-bottom: #0A2240;
+  --chart-navy-cap: #60A5FA;
+  --chart-navy-side: #061529;
+  --chart-blue-depth: #1E3A8A;
+
+  --chart-teal-top: #0D9488;
+  --chart-teal-bottom: #0F766E;
+  --chart-teal-cap: #5EEAD4;
+  --chart-teal-side: #115E59;
+
+  --chart-emerald-top: #10B981;
+  --chart-emerald-bottom: #047857;
+  --chart-emerald-cap: #6EE7B7;
+  --chart-emerald-side: #065F46;
+
+  --chart-amber-top: #F59E0B;
+  --chart-amber-mid: #EA580C;
+  --chart-amber-bottom: #C2410C;
+  --chart-amber-cap: #FCD34D;
+  --chart-amber-side: #9A3412;
+  --chart-amber-track: #FED7AA;
+
+  --chart-rose-top: #E11D48;
+  --chart-rose-bottom: #9F1239;
+  --chart-rose-cap: #FDA4AF;
+  --chart-rose-side: #881337;
+
+  --chart-crimson-top: #DC2626;
+  --chart-crimson-bottom: #991B1B;
+  --chart-crimson-cap: #FCA5A5;
+  --chart-crimson-side: #7F1D1D;
+
+  --chart-violet-top: #7C3AED;
+  --chart-violet-depth: #5B21B6;
+
+  /* Spatial Depth & Crisp Elevation Tokens (Anti-AI-Slop) */
+  --perspective-card: 1000px;
+  --perspective-hero: 1200px;
+  --shadow-card: 0 4px 16px rgba(15, 23, 42, 0.06);
+  --shadow-card-hover: 0 10px 26px rgba(15, 23, 42, 0.10);
+  --ease-operate: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spatial: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+    background-color: var(--color-canvas);
+    color: var(--color-ink-primary);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink-primary);
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: #DBEAFE;
+    color: #0A2240;
+  }
+
+  input,
+  textarea,
+  select {
+    caret-color: var(--color-blue);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+/* Custom subtle themed scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.32);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 48, 87, 0.55);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean Crisp Card Surface (Anti-AI-Slop) */
+.kodrati-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 200ms var(--ease-operate), border-color 200ms var(--ease-operate), transform 200ms var(--ease-operate);
+}
+
+.kodrati-card-interactive:hover {
+  box-shadow: var(--shadow-card-hover);
+  border-color: #CBD5E1;
+}
+
+/* Hover Stability Wrapper & Surface */
+.spatial-hitbox {
+  perspective: var(--perspective-card);
+  position: relative;
+}
+
+.spatial-hitbox-hero {
+  perspective: var(--perspective-hero);
+  position: relative;
+}
+
+.card-3d-surface {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Spotlight Border Surface (subtle, restrained) */
+.spotlight-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.spotlight-card::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    220px circle at var(--spot-x, -999px) var(--spot-y, -999px),
+    var(--spot-color, rgba(37, 99, 235, 0.35)),
+    transparent 70%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: var(--spot-opacity, 0);
+  transition: opacity 200ms var(--ease-operate);
+  z-index: 2;
+}
+
+.squircle-3d {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+/* Authoritative Deep Cooperative Navy Sidebar (zero neon wash) */
+.kodrati-sidebar {
+  background: linear-gradient(180deg, var(--color-sidebar-bg) 0%, var(--color-sidebar-bg-end) 100%);
+}
+
+.kodrati-nav-active {
+  background: linear-gradient(90deg, var(--color-sidebar-active) 0%, var(--color-sidebar-active-end) 100%);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.kodrati-gold-surface {
+  background: linear-gradient(135deg, var(--color-gold-surface-start) 0%, var(--color-gold-surface-end) 100%);
+}
+
+.kodrati-ekta-surface {
+  background: linear-gradient(135deg, #071A33 0%, #0D2D56 54%, #15437D 100%);
+}
+
+/* Vivid, Crisp Editorial Photo Rendering (Static GPU Filter — Zero Motion Impact) */
+.kodrati-photo-hero {
+  filter: contrast(1.1) saturate(1.22);
+}
+
+.kodrati-photo-vivid {
+  filter: contrast(1.1) saturate(1.2);
+}
+
+/* Seamless Directional Photo-Blend Scrims (Tight Text Protection, Vivid Unclouded Photos) */
+.scrim-hero-bright {
+  background:
+    radial-gradient(ellipse 36% 48% at 54% 25%, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0) 80%),
+    radial-gradient(ellipse 30% 38% at 92% 16%, rgba(10, 34, 64, 0.58) 0%, rgba(10, 34, 64, 0) 75%);
+}
+
+.scrim-marketplace {
+  background: linear-gradient(90deg, rgba(11, 98, 69, 0.94) 0%, rgba(13, 110, 78, 0.78) 36%, rgba(15, 118, 110, 0.14) 58%, rgba(15, 118, 110, 0) 72%);
+}
+
+.scrim-crowdfunding {
+  background: linear-gradient(90deg, rgba(255, 248, 238, 0.96) 0%, rgba(255, 248, 238, 0.78) 36%, rgba(255, 248, 238, 0.12) 56%, rgba(255, 248, 238, 0) 70%);
+}
+
+.scrim-program {
+  background: linear-gradient(90deg, rgba(224, 242, 254, 0.96) 0%, rgba(240, 249, 255, 0.78) 36%, rgba(240, 249, 255, 0.12) 56%, rgba(240, 249, 255, 0) 70%);
+}
+
+.scrim-promo-light {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.82) 38%, rgba(255, 255, 255, 0.14) 56%, rgba(255, 255, 255, 0) 68%);
+}
+
+/* 3D Volumetric Progress Bar */
+@keyframes kodrati-sheen-slide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.progress-3d-track {
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.10);
+}
+
+.progress-3d-fill {
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.progress-3d-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.36), transparent);
+  transform: translateX(-120%);
+}
+
+.group:hover .progress-3d-fill::after,
+.kodrati-card:hover .progress-3d-fill::after {
+  animation: kodrati-sheen-slide 1.1s var(--ease-spatial) 1;
+}
+
+/* 3D Coin Specular Sweep on hover */
+@keyframes kodrati-coin-glint {
+  0% {
+    transform: translateX(-140%) skewX(-24deg);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translateX(180%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.coin-glint-sweep {
+  animation: kodrati-coin-glint 1.2s ease-out 1 both;
+}
+
+.group\/coin:hover .coin-glint-sweep {
+  animation: kodrati-coin-glint 0.9s ease-out 1;
+}
+
+/* Skeleton shimmer */
+@keyframes kodrati-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+  background-size: 200% 100%;
+  animation: kodrati-shimmer 1.4s infinite linear;
+}
+
+/* Spatial Backdrop Depth when Drawers are open */
+.kodrati-drawer-depth-target {
+  transition: transform 280ms var(--ease-spatial), filter 280ms var(--ease-spatial);
+  transform-origin: center top;
+}
+
+body.kodrati-drawer-open .kodrati-drawer-depth-target {
+  transform: scale(0.99);
+}
+
+/* Reduced Motion Path */
+@media (prefers-reduced-motion: reduce) {
+  .progress-3d-fill::after,
+  .coin-glint-sweep,
+  .skeleton-shimmer {
+    animation: none !important;
+  }
+
+  .spotlight-card::before {
+    opacity: 0 !important;
+  }
+
+  body.kodrati-drawer-open .kodrati-drawer-depth-target {
+    transform: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Prevent iOS auto-zoom on form fields */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
