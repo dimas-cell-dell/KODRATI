@@ -11,8 +11,7 @@ out/
 .env
 .env*.local
 
-# Local SQLite database
-prisma/*.db
+# Local SQLite journal/lock files (keep pre-seeded prisma/dev.db for Vercel demo)
 prisma/*.db-journal
 prisma/*.db-wal
 prisma/*.db-shm
