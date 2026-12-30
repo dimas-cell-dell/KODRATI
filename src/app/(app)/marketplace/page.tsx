@@ -1,6 +1,7 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { STAKEHOLDER_GROUPS, StakeholderGroupKey } from "@/lib/domain";
 import { MarketplaceClient } from "@/components/MarketplaceClient";
 
 export const dynamic = "force-dynamic";
@@ -8,66 +9,89 @@ export const dynamic = "force-dynamic";
 export default async function MarketplacePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; promo?: string }>;
+  searchParams: Promise<{ q?: string; tab?: string; tier?: string }>;
 }) {
   const session = await getSessionUser();
   if (!session) return null;
-  const resolvedParams = await searchParams;
-  const initialSearch = typeof resolvedParams.q === "string" ? resolvedParams.q : "";
-  const initialPromoOnly =
-    resolvedParams.promo === "1" || resolvedParams.promo === "true";
+  const resolved = await searchParams;
+  const initialSearch = typeof resolved.q === "string" ? resolved.q : "";
+  const initialTab =
+    resolved.tab === "titip" || resolved.tab === "pesanan" ? resolved.tab : "belanja";
+  const initialTier =
+    resolved.tier === "PROVINSI" || resolved.tier === "NASIONAL" ? resolved.tier : "KOTA";
 
-  const [products, units, myOrders] = await Promise.all([
+  const [products, myOrders, cartItems] = await Promise.all([
     prisma.product.findMany({
       include: {
-        producer: { select: { fullName: true } },
-        regionalUnit: { select: { name: true, province: true } },
+        producer: {
+          select: {
+            fullName: true,
+            memberProfile: { select: { stakeholderGroup: true } },
+          },
+        },
+        regionalUnit: { select: { name: true, city: true, level: true } },
       },
-      orderBy: [{ isPromo: "desc" }, { soldCount: "desc" }],
+      orderBy: [{ soldCount: "desc" }, { createdAt: "desc" }],
     }),
-    prisma.regionalUnit.findMany({ orderBy: { isHeadquarters: "desc" } }),
     prisma.order.findMany({
       where: { buyerId: session.user.id },
       include: {
         items: { include: { product: { select: { name: true } } } },
       },
       orderBy: { createdAt: "desc" },
-      take: 10,
+      take: 12,
+    }),
+    prisma.cartItem.findMany({
+      where: { userId: session.user.id },
+      include: { product: true },
     }),
   ]);
+
+  const cartCount = cartItems.reduce((s, c) => s + c.quantity, 0);
+  const cartSubtotal = cartItems.reduce((s, c) => s + c.product.retailPrice * c.quantity, 0);
 
   return (
     <MarketplaceClient
       currentUserId={session.user.id}
       initialSearch={initialSearch}
-      initialPromoOnly={initialPromoOnly}
-      units={units.map((u) => ({ id: u.id, name: u.name, province: u.province }))}
-      products={products.map((p) => ({
-        id: p.id,
-        sku: p.sku,
-        name: p.name,
-        category: p.category,
-        description: p.description,
-        unit: p.unit,
-        retailPrice: p.retailPrice,
-        wholesalePrice: p.wholesalePrice,
-        minWholesaleQty: p.minWholesaleQty,
-        stock: p.stock,
-        qcStatus: p.qcStatus,
-        revenueModel: p.revenueModel,
-        producerId: p.producerId,
-        producerName: p.producer.fullName,
-        regionalUnitId: p.regionalUnitId,
-        regionalUnitName: p.regionalUnit.name,
-        imageUrl: p.imageUrl,
-        discountPercent: p.discountPercent,
-        isPromo: p.isPromo,
-        rating: p.rating,
-        soldCount: p.soldCount,
-      }))}
+      initialTab={initialTab}
+      initialTier={initialTier}
+      cartSummary={{ count: cartCount, subtotal: cartSubtotal }}
+      products={products.map((p) => {
+        const gKey = (p.producer.memberProfile?.stakeholderGroup || "PENGOLAH_UMKM") as StakeholderGroupKey;
+        const gInfo = STAKEHOLDER_GROUPS[gKey] ?? STAKEHOLDER_GROUPS.PENGOLAH_UMKM;
+        return {
+          id: p.id,
+          sku: p.sku,
+          name: p.name,
+          category: p.category,
+          description: p.description,
+          unit: p.unit,
+          retailPrice: p.retailPrice,
+          wholesalePrice: p.wholesalePrice,
+          minWholesaleQty: p.minWholesaleQty,
+          stock: p.stock,
+          storeTier: p.storeTier,
+          curationStatus: p.curationStatus,
+          curationFeedback: p.curationFeedback,
+          cooperationScheme: p.cooperationScheme,
+          isMemberProduct: p.isMemberProduct,
+          originCityLabel: p.originCityLabel,
+          producerId: p.producerId,
+          producerName: p.producer.fullName,
+          producerGroupCode: gInfo.code,
+          regionalUnitName: p.regionalUnit.name,
+          imageUrl: p.imageUrl,
+          discountPercent: p.discountPercent,
+          rating: p.rating,
+          soldCount: p.soldCount,
+        };
+      })}
       myOrders={myOrders.map((o) => ({
         id: o.id,
         orderNumber: o.orderNumber,
+        storeTier: o.storeTier,
+        cooperationScheme: o.cooperationScheme,
         totalAmount: o.totalAmount,
         currentStage: o.currentStage,
         shipmentStatus: o.shipmentStatus,

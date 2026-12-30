@@ -19,25 +19,37 @@ const DEMO_ACCOUNTS = [
   {
     email: "oza.hotama@kodrati.id",
     label: "Oza Hotama",
-    roleBadge: "Anggota Aktif • Kelompok UMKM",
+    roleBadge: "Anggota • Cabang Jakarta Selatan",
     defaultPortal: "anggota" as PortalId,
+  },
+  {
+    email: "kota.jaksel@kodrati.id",
+    label: "Rina Wulandari",
+    roleBadge: "Pengelola Kota (Jakarta Selatan)",
+    defaultPortal: "admin" as PortalId,
+  },
+  {
+    email: "provinsi.dki@kodrati.id",
+    label: "Hendra Kusuma",
+    roleBadge: "Pengelola Provinsi (DKI Jakarta)",
+    defaultPortal: "admin" as PortalId,
   },
   {
     email: "engeline.kawilarang@kodrati.id",
     label: "Engeline Kawilarang",
-    roleBadge: "Ketua Pengurus Pusat (8 Direktorat)",
+    roleBadge: "Pengelola Nasional & Ketua Pusat",
     defaultPortal: "admin" as PortalId,
   },
   {
     email: "suparmaji.spi@kodrati.id",
     label: "S. Suparmaji",
-    roleBadge: "Ketua Pengawas & SPI Independen",
+    roleBadge: "Pengawas & SPI Independen",
     defaultPortal: "spi" as PortalId,
   },
   {
     email: "logistik.nusantara@kodrati.id",
     label: "Budi Santoso",
-    roleBadge: "Mitra Logistik & Distributor (Kelompok C)",
+    roleBadge: "Mitra Logistik (Kelompok C)",
     defaultPortal: "logistik" as PortalId,
   },
 ];
@@ -76,7 +88,7 @@ export async function POST(req: Request) {
     if (parsed.data.email) {
       targetUser = await prisma.user.findUnique({
         where: { email: parsed.data.email },
-        include: { memberProfile: { include: { regionalUnit: true } }, roles: true },
+        include: { memberProfile: { include: { regionalUnit: true } }, roles: { include: { regionalUnit: true } } },
       });
     }
 

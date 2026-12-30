@@ -26,6 +26,9 @@ interface ProfilClientProps {
     memberNumber: string;
     status: string;
     tierLevel?: string;
+    qrOpaqueToken: string;
+    cardValidUntil: string;
+    forceMajeureActive?: boolean;
     joinedAt: string;
     stakeholderLabel: string;
     stakeholderDescription: string;
@@ -131,6 +134,9 @@ export function ProfilClient({ member, units, privacyRequests }: ProfilClientPro
             regionalUnitName={member.regionalUnitName}
             status={member.status}
             tierLevel={member.tierLevel}
+            qrOpaqueToken={member.qrOpaqueToken}
+            cardValidUntil={member.cardValidUntil}
+            forceMajeureActive={member.forceMajeureActive}
           />
         </div>
 

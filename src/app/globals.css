@@ -265,6 +265,42 @@
   background: linear-gradient(135deg, #071A33 0%, #0D2D56 54%, #15437D 100%);
 }
 
+/* Official 4-Tier e-KTA Card Surfaces (Zero hardcoded hex in TSX) */
+.kta-card-classic {
+  background: linear-gradient(145deg, #FFFFFF 0%, #FFF7F7 62%, #FEE2E2 100%);
+  border: 2.5px solid #DC2626;
+  color: #0A2240;
+  box-shadow: 0 14px 32px -8px rgba(15, 23, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.kta-card-silver {
+  background: linear-gradient(135deg, #F8FAFC 0%, #CBD5E1 48%, #E2E8F0 80%, #94A3B8 100%);
+  border: 1.5px solid #94A3B8;
+  color: #0A2240;
+  box-shadow: 0 14px 32px -8px rgba(15, 23, 42, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.kta-card-gold {
+  background: linear-gradient(135deg, #FEF9C3 0%, #F5C451 46%, #D4A017 100%);
+  border: 1.5px solid #B45309;
+  color: #0A2240;
+  box-shadow: 0 14px 32px -8px rgba(180, 83, 9, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.kta-card-platinum {
+  background: linear-gradient(135deg, #070B14 0%, #1E293B 54%, #0B1324 100%);
+  border: 1.5px solid #D4A017;
+  color: #F8FAFC;
+  box-shadow: 0 16px 36px -8px rgba(7, 11, 20, 0.65), inset 0 1px 0 rgba(245, 196, 81, 0.42);
+}
+
+.kta-card-back {
+  background: linear-gradient(135deg, #991B1B 0%, #DC2626 52%, #B91C1C 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+  box-shadow: 0 16px 34px -8px rgba(153, 27, 27, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
 /* Vivid, Crisp Editorial Photo Rendering (Static GPU Filter — Zero Motion Impact) */
 .kodrati-photo-hero {
   filter: contrast(1.1) saturate(1.22);

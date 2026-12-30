@@ -1,7 +1,12 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { STAKEHOLDER_GROUPS, StakeholderGroupKey } from "@/lib/domain";
+import {
+  calculateSHUEstimate,
+  SHU_BASELINE_EXAMPLE,
+  STAKEHOLDER_GROUPS,
+  StakeholderGroupKey,
+} from "@/lib/domain";
 import { HomeDashboardClient } from "@/components/HomeDashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -16,69 +21,112 @@ export default async function HomePage() {
     );
   }
 
-  const [accounts, recentTxs, featuredProject, featuredProgram] = await Promise.all([
-    prisma.savingsAccount.findMany({
-      where: { userId: session.user.id },
-      orderBy: { createdAt: "asc" },
-    }),
-    prisma.savingsTransaction.findMany({
-      where: { userId: session.user.id },
-      include: { account: { select: { name: true } } },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-    }),
-    prisma.crowdfundingProject.findFirst({
-      where: { slug: "panel-surya-desa" },
-    }),
-    prisma.programEvent.findFirst({
-      where: { category: "PELATIHAN" },
-      orderBy: { eventDate: "asc" },
-    }),
-  ]);
+  const [accounts, recentTxs, storeOrders, serviceOrders, agendas, featuredProject] =
+    await Promise.all([
+      prisma.savingsAccount.findMany({
+        where: { userId: session.user.id },
+        orderBy: { createdAt: "asc" },
+      }),
+      prisma.savingsTransaction.findMany({
+        where: { userId: session.user.id },
+        include: { account: { select: { name: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 6,
+      }),
+      prisma.order.findMany({
+        where: { buyerId: session.user.id },
+        include: { items: { include: { product: { select: { name: true } } } } },
+        orderBy: { createdAt: "desc" },
+        take: 4,
+      }),
+      prisma.serviceOrder.findMany({
+        where: { buyerId: session.user.id },
+        include: { service: { select: { title: true, storeTier: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 4,
+      }),
+      prisma.programEvent.findMany({
+        orderBy: { eventDate: "asc" },
+        take: 4,
+      }),
+      prisma.crowdfundingProject.findFirst({
+        where: { slug: "panel-surya-desa" },
+      }),
+    ]);
 
-  const simpananPokok = accounts.find((a) => a.accountType === "SIMPANAN_POKOK")?.balance ?? 0;
-  const simpananWajib = accounts.find((a) => a.accountType === "SIMPANAN_WAJIB")?.balance ?? 0;
-  const voluntaryAccounts = accounts.filter((a) => a.capitalBucket === "ALOKASI_SUKARELA_ANGGOTA");
-  const totalTabungan = voluntaryAccounts.reduce((sum, a) => sum + a.balance, 0);
+  const simpananPokok = accounts.find((a) => a.accountType === "SIMPANAN_POKOK")?.balance ?? 25000;
+  const simpananWajib = accounts.find((a) => a.accountType === "SIMPANAN_WAJIB")?.balance ?? 120000;
+  const totalSimpanan = simpananPokok + simpananWajib;
 
   const profile = session.user.memberProfile;
   const groupKey = (profile?.stakeholderGroup || "PENGOLAH_UMKM") as StakeholderGroupKey;
   const groupInfo = STAKEHOLDER_GROUPS[groupKey] ?? STAKEHOLDER_GROUPS.PENGOLAH_UMKM;
   const firstName = session.user.fullName.split(" ")[0] || session.user.fullName;
+  const annualVolume = profile?.annualTransactionVolume ?? SHU_BASELINE_EXAMPLE.defaultMemberTransactionVolume;
+
+  const shuCalc = calculateSHUEstimate({
+    memberModalSendiri: totalSimpanan,
+    totalKoperasiModalSendiri: SHU_BASELINE_EXAMPLE.totalKoperasiModalSendiri,
+    memberTransactionVolume: annualVolume,
+    totalKoperasiTransactionVolume: SHU_BASELINE_EXAMPLE.totalKoperasiTransactionVolume,
+    shuNetPool: SHU_BASELINE_EXAMPLE.shuNetPool,
+  });
+
+  const combinedOrders = [
+    ...storeOrders.map((o) => ({
+      id: o.id,
+      code: o.orderNumber,
+      kind: "TOKO" as const,
+      title: o.items.map((i) => `${i.product.name} (×${i.quantity})`).join(", "),
+      amount: o.totalAmount,
+      statusLabel: o.currentStage.replaceAll("_", " "),
+      storeTier: o.storeTier,
+      createdAt: o.createdAt.toISOString(),
+    })),
+    ...serviceOrders.map((s) => ({
+      id: s.id,
+      code: s.orderCode,
+      kind: "JASA" as const,
+      title: s.service.title,
+      amount: s.amount,
+      statusLabel: s.isInquiryOnly ? "Minta Info" : s.status.replaceAll("_", " "),
+      storeTier: s.service.storeTier,
+      createdAt: s.createdAt.toISOString(),
+    })),
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   return (
     <HomeDashboardClient
       member={{
         firstName,
         fullName: session.user.fullName,
-        memberNumber: profile?.memberNumber ?? "KK-2026-000123",
+        memberNumber: profile?.memberNumber ?? "KK-2027-000001",
         joinedAt: (profile?.joinedAt ?? new Date()).toISOString(),
         stakeholderLabel: groupInfo.label,
-        regionalUnitName: profile?.regionalUnit?.name ?? "Kantor Pusat KODRATI",
+        regionalUnitName: profile?.regionalUnit?.name ?? "Cabang Kota Jakarta Selatan",
         status: profile?.status ?? "ACTIVE",
-        pointsBalance: profile?.pointsBalance ?? 0,
-        koinMerahPutih: profile?.koinMerahPutih ?? 0,
-        tierLevel: profile?.tierLevel ?? "SILVER",
+        tierLevel: profile?.tierLevel ?? "CLASSIC",
+        qrOpaqueToken: profile?.qrOpaqueToken ?? "KDRQ-9f4a2c8e1b7d40a1e63f8c29b50d7e12",
+        cardValidUntil: (profile?.cardValidUntil ?? new Date("2028-12-31")).toISOString(),
+        arrearsMonths: profile?.arrearsMonths ?? 0,
+        forceMajeureActive: profile?.forceMajeureActive ?? false,
+        annualTransactionVolume: annualVolume,
       }}
       summary={{
         simpananPokok,
         simpananWajib,
-        totalTabungan,
-        tabunganCount: voluntaryAccounts.length,
+        totalSimpanan,
+        estimatedShu: shuCalc.totalEstimatedSHU,
+        shuJasaUsaha: shuCalc.memberJasaUsaha,
+        shuJasaModal: shuCalc.memberJasaModal,
       }}
-      accounts={accounts.map((a) => ({
+      myOrders={combinedOrders}
+      agendas={agendas.map((a) => ({
         id: a.id,
-        name: a.name,
-        accountType: a.accountType,
-        capitalBucket: a.capitalBucket,
-        balance: a.balance,
-      }))}
-      voluntaryAccounts={voluntaryAccounts.map((a) => ({
-        id: a.id,
-        name: a.name,
-        accountType: a.accountType,
-        balance: a.balance,
-        targetAmount: a.targetAmount,
+        title: a.title,
+        category: a.category,
+        dateLabel: a.dateLabel,
+        location: a.location,
       }))}
       recentTransactions={recentTxs.map((t) => ({
         id: t.id,
@@ -101,17 +149,6 @@ export default async function HomePage() {
               title: featuredProject.title,
               targetAmount: featuredProject.targetAmount,
               collectedAmount: featuredProject.collectedAmount,
-              imageUrl: featuredProject.imageUrl,
-            }
-          : null
-      }
-      featuredProgram={
-        featuredProgram
-          ? {
-              id: featuredProgram.id,
-              title: featuredProgram.title,
-              dateLabel: featuredProgram.dateLabel,
-              imageUrl: featuredProgram.imageUrl,
             }
           : null
       }

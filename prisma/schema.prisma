@@ -9,70 +9,98 @@ datasource db {
 }
 
 model RegionalUnit {
-  id             String   @id @default(cuid())
-  code           String   @unique
-  name           String
-  province       String
-  city           String
-  address        String
-  isHeadquarters Boolean  @default(false)
-  status         String   @default("ACTIVE")
-  createdAt      DateTime @default(now())
+  id                  String   @id @default(cuid())
+  code                String   @unique
+  name                String
+  level               String   @default("KOTA") // NASIONAL | PROVINSI | KOTA
+  parentId            String?
+  storeName           String   @default("Toko KODRATI")
+  partnerLiaisonLevel String?  // DPP | DPD | DPC (pembinaan non-kendali)
+  isPilotCity         Boolean  @default(false)
+  province            String
+  city                String
+  address             String
+  isHeadquarters      Boolean  @default(false)
+  status              String   @default("ACTIVE")
+  createdAt           DateTime @default(now())
 
-  members  MemberProfile[]
-  products Product[]
-  orders   Order[]
-  projects CrowdfundingProject[]
+  parent          RegionalUnit?         @relation("RegionalHierarchy", fields: [parentId], references: [id])
+  children        RegionalUnit[]        @relation("RegionalHierarchy")
+  members         MemberProfile[]
+  roleAssignments RoleAssignment[]
+  products        Product[]
+  orders          Order[]
+  projects        CrowdfundingProject[]
+  services        MemberService[]
+  serviceOrders   ServiceOrder[]
+
+  @@index([level])
+  @@index([parentId])
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  fullName     String
-  phone        String
+  id             String   @id @default(cuid())
+  email          String   @unique
+  passwordHash   String
+  fullName       String
+  phone          String
   avatarInitials String
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
 
   memberProfile        MemberProfile?
   roles                RoleAssignment[]
   savingsAccounts      SavingsAccount[]
   transactions         SavingsTransaction[]
   producedProducts     Product[]
-  buyerOrders          Order[]                    @relation("BuyerOrders")
-  logisticsOrders      Order[]                    @relation("LogisticsOrders")
+  buyerOrders          Order[]                         @relation("BuyerOrders")
+  logisticsOrders      Order[]                         @relation("LogisticsOrders")
   stageControls        OrderStageControl[]
+  providedServices     MemberService[]                 @relation("ServiceProvider")
+  verifiedServices     MemberService[]                 @relation("ServiceVerifier")
+  buyerServiceOrders   ServiceOrder[]                  @relation("ServiceBuyer")
+  providerServiceOrder ServiceOrder[]                  @relation("ServiceOrderProvider")
+  forceMajeureClaims   ForceMajeureClaim[]             @relation("ForceMajeureMember")
+  reviewedClaims       ForceMajeureClaim[]             @relation("ForceMajeureReviewer")
   participations       ProjectParticipation[]
   eventRegistrations   EventRegistration[]
   governanceVotes      GovernanceVote[]
   coiDeclarations      ConflictOfInterestDeclaration[]
   notifications        Notification[]
-  sentMessages         Message[]                  @relation("SentMessages")
-  receivedMessages     Message[]                  @relation("ReceivedMessages")
+  sentMessages         Message[]                       @relation("SentMessages")
+  receivedMessages     Message[]                       @relation("ReceivedMessages")
   cartItems            CartItem[]
   privacyRequests      PrivacyRequest[]
   auditLogs            AuditLog[]
 }
 
 model MemberProfile {
-  id                String   @id @default(cuid())
-  userId            String   @unique
-  memberNumber      String   @unique
-  status            String   @default("ACTIVE") // ACTIVE | PENDING | SUSPENDED
-  stakeholderGroup  String   // PRODUSEN | PEMASOK_PEDAGANG | DISTRIBUTOR_JASA | PENGOLAH_UMKM | PENGEMBANGAN_USAHA
-  regionalUnitId    String
-  joinedAt          DateTime
-  tierLevel         String   @default("SILVER") // BRONZE | SILVER | GOLD | PLATINUM
-  pointsBalance     Int      @default(0)
-  koinMerahPutih    Int      @default(0)
-  nikMasked         String
-  npwpMasked        String?
-  bankName          String
-  bankAccountMasked String
-  pdpConsentAt      DateTime?
-  pdpMarketingOptIn Boolean  @default(false)
-  kycVerified       Boolean  @default(true)
+  id                        String    @id @default(cuid())
+  userId                    String    @unique
+  memberNumber              String    @unique
+  status                    String    @default("ACTIVE") // ACTIVE | PASSIVE | SUSPENDED | TERMINATED
+  stakeholderGroup          String    // PRODUSEN | PEMASOK_PEDAGANG | DISTRIBUTOR_JASA | PENGOLAH_UMKM | PENGEMBANGAN_USAHA
+  regionalUnitId            String
+  joinedAt                  DateTime
+  tierLevel                 String    @default("CLASSIC") // CLASSIC | SILVER | GOLD | PLATINUM
+  qrOpaqueToken             String    @unique
+  cardValidUntil            DateTime
+  adminCardFeePaid          Boolean   @default(false)
+  adminCardFeeAllocation    String    @default("ADMIN_KARTU") // ADMIN_KARTU | DANA_SOSIAL
+  collateralPlacementAmount Float     @default(0) // Penempatan jaminan Gold (Rp1jt) / Platinum (Rp5jt), BUKAN deposito
+  arrearsMonths             Int       @default(0) // 0..6+ bulan tunggakan Simpanan Wajib berturut-turut
+  forceMajeureActive        Boolean   @default(false)
+  annualTransactionVolume   Float     @default(6000000) // Volume belanja/pasokan/jasa tahun berjalan (SHU real-time)
+  hasSubmittedObjection     Boolean   @default(false)
+  pointsBalance             Int       @default(0)
+  koinMerahPutih            Int       @default(0)
+  nikMasked                 String
+  npwpMasked                String?
+  bankName                  String
+  bankAccountMasked         String
+  pdpConsentAt              DateTime?
+  pdpMarketingOptIn         Boolean   @default(false)
+  kycVerified               Boolean   @default(true)
 
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   regionalUnit RegionalUnit @relation(fields: [regionalUnitId], references: [id])
@@ -82,30 +110,33 @@ model MemberProfile {
 }
 
 model RoleAssignment {
-  id          String   @id @default(cuid())
-  userId      String
-  role        String   // ANGGOTA | PENGURUS_PUSAT | KEPALA_DIREKTORAT | UNIT_DAERAH | PENGAWAS | SPI | MITRA_LOGISTIK | PEMBINA
-  directorate String?  // KEANGGOTAAN_SDM | KERJASAMA_RISIKO_LEGAL | KEUANGAN_OPERASI | USAHA_PUSAT_LABA | TEKNOLOGI_PRODUK | MARKETING | INVESTASI_USAHA | PENDIDIKAN
-  title       String
-  isPrimary   Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  id             String   @id @default(cuid())
+  userId         String
+  role           String   // ANGGOTA | PENGELOLA_KOTA | PENGELOLA_PROVINSI | PENGELOLA_NASIONAL | PENGURUS_PUSAT | KEPALA_DIREKTORAT | PENGAWAS | SPI | MITRA_LOGISTIK | PEMBINA
+  directorate    String?  // KEANGGOTAAN_SDM | KERJASAMA_RISIKO_LEGAL | KEUANGAN_OPERASI | USAHA_PUSAT_LABA | TEKNOLOGI_PRODUK | MARKETING | INVESTASI_USAHA | PENDIDIKAN
+  regionalUnitId String?
+  title          String
+  isPrimary      Boolean  @default(false)
+  createdAt      DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  regionalUnit RegionalUnit? @relation(fields: [regionalUnitId], references: [id])
 
   @@index([userId])
   @@index([role])
+  @@index([regionalUnitId])
 }
 
 model SavingsAccount {
   id            String   @id @default(cuid())
   userId        String
-  accountType   String   // SIMPANAN_POKOK | SIMPANAN_WAJIB | TABUNGAN_ANGGOTA | TABUNGAN_PENDIDIKAN | TABUNGAN_HARI_RAYA | TABUNGAN_KESEHATAN | TABUNGAN_KUSTOM
-  capitalBucket String   // MODAL_SENDIRI | ALOKASI_SUKARELA_ANGGOTA
+  accountType   String   // SIMPANAN_POKOK | SIMPANAN_WAJIB | PENEMPATAN_JAMINAN
+  capitalBucket String   // MODAL_SENDIRI | JAMINAN_TERKUNCI
   name          String
   balance       Float    @default(0)
   targetAmount  Float?
   autoDebitDay  Int?
-  status        String   @default("AKTIF") // AKTIF | LANCAR | TERCATAT | MENUNGGAK
+  status        String   @default("AKTIF") // AKTIF | LANCAR | TERCATAT | MENUNGGAK | TERKUNCI
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -121,13 +152,13 @@ model SavingsTransaction {
   idempotencyKey String   @unique
   userId         String
   accountId      String?
-  txType         String   // SIMPANAN_POKOK | SIMPANAN_WAJIB | TABUNGAN_SETOR | TABUNGAN_TARIK | MARKETPLACE | CROWDFUNDING | BAYAR | TRANSFER | POIN_BONUS | POIN_REDEEM
+  txType         String   // SIMPANAN_POKOK | SIMPANAN_WAJIB | BIAYA_ADMIN_KARTU | PENEMPATAN_JAMINAN | BELANJA_TOKO | PESANAN_JASA | CROWDFUNDING | PENGEMBALIAN_SIMPANAN | POIN_BONUS | POIN_REDEEM
   direction      String   // CREDIT | DEBIT
   amount         Float    @default(0)
   pointsDelta    Int      @default(0)
   balanceBefore  Float    @default(0)
   balanceAfter   Float    @default(0)
-  paymentChannel String   // VA_BCA | VA_MANDIRI | VA_BRI | QRIS | INTERNAL_POS | BANK_TRANSFER | POIN_SISTEM
+  paymentChannel String   // VA_BCA | VA_MANDIRI | VA_BRI | QRIS | BANK_TRANSFER | POIN_SISTEM
   referenceCode  String   @unique
   status         String   @default("BERHASIL") // BERHASIL | MENUNGGU | GAGAL
   title          String
@@ -157,43 +188,49 @@ model LedgerEntry {
 }
 
 model CapitalInstrument {
-  id               String    @id @default(cuid())
-  instrumentType   String    // MODAL_SENDIRI | PINJAMAN_MITRA | MODAL_PENYERTAAN
-  name             String
-  counterparty     String
-  amount           Float
-  schemeDetail     String
-  maturityDate     DateTime?
-  status           String    @default("AKTIF")
-  notes            String
-  createdAt        DateTime  @default(now())
+  id             String    @id @default(cuid())
+  instrumentType String    // MODAL_SENDIRI | PINJAMAN_MITRA | MODAL_PENYERTAAN
+  name           String
+  counterparty   String
+  amount         Float
+  schemeDetail   String
+  maturityDate   DateTime?
+  status         String    @default("AKTIF")
+  notes          String
+  createdAt      DateTime  @default(now())
 
   @@index([instrumentType])
 }
 
 model Product {
-  id               String   @id @default(cuid())
-  sku              String   @unique
-  name             String
-  category         String   // KOPI_NUSANTARA | HASIL_PERTANIAN | KERAJINAN | OLAHAN_UMKM | BAHAN_BAKU_B2B
-  description      String
-  unit             String
-  retailPrice      Float
-  wholesalePrice   Float
-  minWholesaleQty  Int      @default(10)
-  hppEstimate      Float
-  stock            Int      @default(0)
-  qcStatus         String   @default("LOLOS_QC") // LOLOS_QC | MENUNGGU_QC | PERLU_REVISI
-  revenueModel     String   @default("TRADING_MARGIN") // TRADING_MARGIN | MARKETING_COMMISSION
-  commissionRate   Float    @default(0.1)
-  producerId       String
-  regionalUnitId   String
-  imageUrl         String
-  discountPercent  Int      @default(0)
-  isPromo          Boolean  @default(false)
-  rating           Float    @default(4.8)
-  soldCount        Int      @default(0)
-  createdAt        DateTime @default(now())
+  id                String   @id @default(cuid())
+  sku               String   @unique
+  name              String
+  category          String   // KOPI_NUSANTARA | HASIL_PERTANIAN | KERAJINAN | OLAHAN_UMKM | BAHAN_BAKU_B2B
+  description       String
+  unit              String
+  retailPrice       Float
+  wholesalePrice    Float
+  minWholesaleQty   Int      @default(10)
+  hppEstimate       Float
+  stock             Int      @default(0)
+  qcStatus          String   @default("LOLOS_QC") // LOLOS_QC | MENUNGGU_QC | PERLU_REVISI
+  storeTier         String   @default("KOTA") // KOTA | PROVINSI | NASIONAL
+  curationStatus    String   @default("MENUNGGU_KURASI") // MENUNGGU_KURASI | PERLU_PERBAIKAN | LOLOS_KOTA | TAMPIL_PROVINSI | TAMPIL_NASIONAL
+  curationFeedback  String?
+  cooperationScheme String   @default("TITIP_JUAL") // TITIP_JUAL | BELI_PUTUS
+  isMemberProduct   Boolean  @default(true)
+  originCityLabel   String   @default("Jakarta")
+  revenueModel      String   @default("MARKETING_COMMISSION") // TRADING_MARGIN | MARKETING_COMMISSION
+  commissionRate    Float    @default(0.1)
+  producerId        String
+  regionalUnitId    String
+  imageUrl          String
+  discountPercent   Int      @default(0)
+  isPromo           Boolean  @default(false)
+  rating            Float    @default(4.8)
+  soldCount         Int      @default(0)
+  createdAt         DateTime @default(now())
 
   producer     User         @relation(fields: [producerId], references: [id])
   regionalUnit RegionalUnit @relation(fields: [regionalUnitId], references: [id])
@@ -202,6 +239,8 @@ model Product {
 
   @@index([category])
   @@index([regionalUnitId])
+  @@index([storeTier])
+  @@index([curationStatus])
 }
 
 model CartItem {
@@ -223,11 +262,14 @@ model Order {
   buyerId            String
   buyerLabel         String
   regionalUnitId     String
+  storeTier          String    @default("KOTA") // KOTA | PROVINSI | NASIONAL
+  cooperationScheme  String    @default("TITIP_JUAL") // TITIP_JUAL | BELI_PUTUS
+  recordedViaKtaQr   Boolean   @default(false)
   channel            String    @default("B2C_ANGGOTA") // B2C_ANGGOTA | B2B_KONSOLIDASI
-  revenueModel       String    @default("TRADING_MARGIN") // TRADING_MARGIN | MARKETING_COMMISSION
+  revenueModel       String    @default("MARKETING_COMMISSION") // TRADING_MARGIN | MARKETING_COMMISSION
   subtotal           Float
   hppTotal           Float
-  distributionCost   Float     @default(15000)
+  distributionCost   Float     @default(0)
   marginAmount       Float
   totalAmount        Float
   currentStage       String    @default("PO") // PO | QC_RECEIPT | SHIPMENT_POD | INVOICE_AGING | RECONCILIATION
@@ -256,6 +298,7 @@ model Order {
   @@index([currentStage])
   @@index([buyerId])
   @@index([logisticsPartnerId])
+  @@index([storeTier])
 }
 
 model OrderItem {
@@ -271,12 +314,12 @@ model OrderItem {
 }
 
 model OrderStageControl {
-  id            String   @id @default(cuid())
-  orderId       String
-  stage         String   // PO | QC_RECEIPT | SHIPMENT_POD | INVOICE_AGING | RECONCILIATION
-  status        String   // COMPLETED | REJECTED | PENDING
-  actorId       String
-  actorRole     String
+  id                String   @id @default(cuid())
+  orderId           String
+  stage             String   // PO | QC_RECEIPT | SHIPMENT_POD | INVOICE_AGING | RECONCILIATION
+  status            String   // COMPLETED | REJECTED | PENDING
+  actorId           String
+  actorRole         String
   notes             String
   qcPassedQty       Int?
   qcRejectedQty     Int?
@@ -290,6 +333,102 @@ model OrderStageControl {
   actor User  @relation(fields: [actorId], references: [id])
 
   @@index([orderId])
+}
+
+model MemberService {
+  id                 String    @id @default(cuid())
+  code               String    @unique
+  title              String
+  category           String    // TRAVEL | UMROH | EO | BIMBEL | LAINNYA
+  description        String
+  price              Float?    // null jika "Sesuai paket mitra" (mis. Umroh)
+  priceLabel         String
+  storeTier          String    @default("KOTA") // KOTA | PROVINSI | NASIONAL
+  commissionRate     Float     @default(0.1)
+  providerId         String
+  regionalUnitId     String
+  licenseType        String
+  licenseNumber      String
+  licenseDocUrl      String?
+  isPpiuVerified     Boolean   @default(false)
+  verificationStatus String    @default("MENUNGGU_VERIFIKASI") // MENUNGGU_VERIFIKASI | TERVERIFIKASI | PERLU_PERBAIKAN
+  verificationNote   String?
+  verifiedById       String?
+  verifiedAt         DateTime?
+  createdAt          DateTime  @default(now())
+
+  provider     User           @relation("ServiceProvider", fields: [providerId], references: [id])
+  verifiedBy   User?          @relation("ServiceVerifier", fields: [verifiedById], references: [id])
+  regionalUnit RegionalUnit   @relation(fields: [regionalUnitId], references: [id])
+  orders       ServiceOrder[]
+
+  @@index([category])
+  @@index([verificationStatus])
+  @@index([storeTier])
+}
+
+model ServiceOrder {
+  id                String   @id @default(cuid())
+  orderCode         String   @unique // JSA-001
+  serviceId         String
+  buyerId           String
+  providerId        String
+  regionalUnitId    String
+  amount            Float    @default(0)
+  commissionAmount  Float    @default(0)
+  providerNetAmount Float    @default(0)
+  notes             String?
+  isInquiryOnly     Boolean  @default(false) // true untuk Minta info paket Umroh mitra PPIU
+  status            String   @default("PESANAN") // PESANAN | KONFIRMASI | DIKERJAKAN | SELESAI | BAGI_HASIL
+  recordedViaKtaQr  Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  service      MemberService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  buyer        User          @relation("ServiceBuyer", fields: [buyerId], references: [id])
+  provider     User          @relation("ServiceOrderProvider", fields: [providerId], references: [id])
+  regionalUnit RegionalUnit  @relation(fields: [regionalUnitId], references: [id])
+
+  @@index([buyerId])
+  @@index([status])
+}
+
+model ForceMajeureClaim {
+  id               String   @id @default(cuid())
+  userId           String
+  claimType        String   // BENCANA_ALAM | SAKIT_BERAT | PHK_MASSAL | KAHAR_LAIN
+  documentType     String
+  documentRef      String
+  documentPhotoUrl String?
+  description      String
+  proposedRelief   String   @default("JADWAL_ULANG") // JADWAL_ULANG | PENUNDAAN_PULIH | CICILAN_RINGAN | KEPUTUSAN_PENGURUS
+  status           String   @default("DIAJUKAN") // DIAJUKAN | DISETUJUI | DITOLAK
+  reviewedById     String?
+  reviewNotes      String?
+  auditedBySpi     Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user       User  @relation("ForceMajeureMember", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("ForceMajeureReviewer", fields: [reviewedById], references: [id])
+
+  @@index([userId])
+  @@index([status])
+}
+
+model FounderDecisionState {
+  id                String   @id @default("singleton-founder-decisions")
+  financingOption   String   @default("BELUM_DIPUTUSKAN") // BELUM_DIPUTUSKAN | A_KSP_MITRA | B_KREDIT_DAGANG | C_UBAH_KSP
+  duesAgreed        Boolean  @default(false)
+  adminFeePurpose   String   @default("BELUM_DIPUTUSKAN") // BELUM_DIPUTUSKAN | ADMIN_KARTU | DANA_SOSIAL
+  regionalModel     String   @default("BELUM_DIPUTUSKAN") // BELUM_DIPUTUSKAN | MODEL_1_PRIMER_NASIONAL | MODEL_2_BERJENJANG
+  pilotCity         String?  @default("Jakarta Selatan")
+  arrearsRuleOption String   @default("BELUM_DIPUTUSKAN") // BELUM_DIPUTUSKAN | HAK_GUGUR_SIMPANAN_KEMBALI | RUMUSAN_LAIN
+  arrearsCustomNote String?
+  meetingDate       String?
+  meetingPlace      String?
+  chairperson       String?
+  updatedAt         DateTime @updatedAt
 }
 
 model CrowdfundingProject {
@@ -366,13 +505,13 @@ model EventRegistration {
 }
 
 model GovernanceProposal {
-  id          String   @id @default(cuid())
-  title       String
-  level       String   // KELOMPOK_PIHAK | RAT_PARIPURNA
-  summary     String
-  status      String   @default("AKTIF") // AKTIF | DITUTUP
-  closesAt    DateTime
-  createdAt   DateTime @default(now())
+  id        String   @id @default(cuid())
+  title     String
+  level     String   // KELOMPOK_PIHAK | RAT_PARIPURNA
+  summary   String
+  status    String   @default("AKTIF") // AKTIF | DITUTUP
+  closesAt  DateTime
+  createdAt DateTime @default(now())
 
   votes GovernanceVote[]
 }
@@ -405,31 +544,31 @@ model ConflictOfInterestDeclaration {
 }
 
 model RiskItem {
-  id          String   @id @default(cuid())
-  code        String   @unique
-  category    String   // PIUTANG | STOK | PINJAMAN_MITRA | KONFLIK_KEPENTINGAN | KEPATUHAN_IZIN | KEAMANAN_PDP
-  title       String
-  severity    String   // RENDAH | SEDANG | TINGGI
-  indicator   String
-  threshold   String
-  mitigation  String
-  ownerDir    String
-  status      String   @default("TERKENDALI") // TERKENDALI | PANTAU | ESKALASI
-  updatedAt   DateTime @updatedAt
+  id         String   @id @default(cuid())
+  code       String   @unique
+  category   String   // PIUTANG | STOK | PINJAMAN_MITRA | KONFLIK_KEPENTINGAN | KEPATUHAN_IZIN | KEAMANAN_PDP
+  title      String
+  severity   String   // RENDAH | SEDANG | TINGGI
+  indicator  String
+  threshold  String
+  mitigation String
+  ownerDir   String
+  status     String   @default("TERKENDALI") // TERKENDALI | PANTAU | ESKALASI
+  updatedAt  DateTime @updatedAt
 }
 
 model AuditFinding {
-  id           String    @id @default(cuid())
-  code         String    @unique
-  title        String
-  directorate  String
-  severity     String    // MINOR | MAYOR | KRITIKAL
-  description  String
-  capaPlan     String
-  status       String    @default("TERBUKA") // TERBUKA | PROSES_CAPA | SELESAI
-  reportedTo   String    @default("Pengawas Independen")
-  dueDate      DateTime
-  createdAt    DateTime  @default(now())
+  id          String   @id @default(cuid())
+  code        String   @unique
+  title       String
+  directorate String
+  severity    String   // MINOR | MAYOR | KRITIKAL
+  description String
+  capaPlan    String
+  status      String   @default("TERBUKA") // TERBUKA | PROSES_CAPA | SELESAI
+  reportedTo  String   @default("Pengawas Independen")
+  dueDate     DateTime
+  createdAt   DateTime @default(now())
 }
 
 model AuditLog {
@@ -456,7 +595,7 @@ model Notification {
   userId    String
   title     String
   body      String
-  category  String   // SIMPANAN | MARKETPLACE | CROWDFUNDING | PROGRAM | TATA_KELOLA
+  category  String   // SIMPANAN | MARKETPLACE | JASA | CROWDFUNDING | PROGRAM | TATA_KELOLA
   link      String?
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())

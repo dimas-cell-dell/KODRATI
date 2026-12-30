@@ -3,11 +3,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, recordAuditLog } from "@/lib/auth";
-import {
-  calculateKoinMerahPutihExchange,
-  computeTierProgress,
-  REWARD_CATALOG,
-} from "@/lib/domain";
+import { calculateKoinMerahPutihExchange, REWARD_CATALOG } from "@/lib/domain";
 
 const redeemSchema = z.union([
   z.object({
@@ -54,11 +50,10 @@ export async function POST(req: Request) {
       pointsCost = calc.pointsCost;
       koinReceived = calc.koinQty;
       title = `Tukar Poin ke ${koinReceived} Koin Merah Putih`;
-      description = `${pointsCost} Poin Investasi ditukar menjadi ${koinReceived} Koin Merah Putih (KMP) KODRATI.`;
+      description = `${pointsCost} Poin ditukar menjadi ${koinReceived} Koin Merah Putih (KMP) KODRATI.`;
       auditAction = "EXCHANGE_POINTS_TO_KMP";
       refPrefix = "KMP";
     } else {
-      // Authoritative server-side catalog lookup (never trust client-supplied pointsCost or title)
       const rewardId = payload.rewardId;
       const reward = REWARD_CATALOG.find((r) => r.id === rewardId);
       if (!reward) {
@@ -102,16 +97,13 @@ export async function POST(req: Request) {
     });
     if (!profile || profile.pointsBalance < pointsCost) {
       return NextResponse.json(
-        {
-          error: `Saldo Poin Investasi Anda belum mencukupi (butuh ${pointsCost} Poin).`,
-        },
+        { error: `Saldo Poin Anda belum mencukupi (butuh ${pointsCost} Poin).` },
         { status: 400 }
       );
     }
 
     const nextBalance = profile.pointsBalance - pointsCost;
     const nextKmp = profile.koinMerahPutih + koinReceived;
-    const tier = computeTierProgress(nextBalance);
     const voucherCode = `${refPrefix}-${randomUUID().slice(0, 6).toUpperCase()}`;
 
     await prisma.$transaction(async (tx) => {
@@ -120,7 +112,6 @@ export async function POST(req: Request) {
         data: {
           pointsBalance: nextBalance,
           koinMerahPutih: nextKmp,
-          tierLevel: tier.currentTier,
         },
       });
 

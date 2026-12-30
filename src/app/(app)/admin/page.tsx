@@ -1,29 +1,50 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
-import { canAccessPortal, getSessionUser } from "@/lib/auth";
+import { canAccessPortal, getRegionalManagerLevel, getSessionUser } from "@/lib/auth";
 import { AdminPortalClient } from "@/components/AdminPortalClient";
 import { PortalAccessGate } from "@/components/PortalAccessGate";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ level?: string; tab?: string }>;
+}) {
   const session = await getSessionUser();
   if (!session) return null;
+  const resolved = await searchParams;
 
   if (!canAccessPortal(session.roleCodes, "admin")) {
     return (
       <PortalAccessGate
-        portalName="Portal Admin, Pengurus & 8 Direktorat"
-        requiredRole="Pengurus Pusat / Kepala Direktorat / Unit Daerah"
-        demoEmail="engeline.kawilarang@kodrati.id"
-        demoLabel="Masuk Demo sebagai Engeline Kawilarang (Ketua Pengurus Pusat)"
+        portalName="Portal Pengelola Wilayah (Kota • Provinsi • Nasional) & 8 Direktorat"
+        requiredRole="Pengelola Kota / Provinsi / Nasional / Pengurus Pusat"
+        demoEmail="kota.jaksel@kodrati.id"
+        demoLabel="Masuk Demo sebagai Rina Wulandari (Pengelola Kota Jakarta Selatan)"
         targetPortal="admin"
-        targetHref="/admin"
+        targetHref="/admin?level=kota"
       />
     );
   }
 
-  const [orders, capitalInstruments, units, members, openFindings] = await Promise.all([
+  const defaultLevel: "kota" | "provinsi" | "nasional" =
+    resolved.level === "kota" || resolved.level === "provinsi" || resolved.level === "nasional"
+      ? resolved.level
+      : getRegionalManagerLevel(session.roleCodes);
+
+  const [
+    orders,
+    capitalInstruments,
+    units,
+    members,
+    openFindings,
+    products,
+    services,
+    serviceOrders,
+    claims,
+    founderDecision,
+  ] = await Promise.all([
     prisma.order.findMany({
       include: {
         regionalUnit: { select: { name: true, code: true } },
@@ -42,6 +63,31 @@ export default async function AdminPage() {
     }),
     prisma.memberProfile.findMany({ select: { stakeholderGroup: true, status: true } }),
     prisma.auditFinding.count({ where: { status: { not: "SELESAI" } } }),
+    prisma.product.findMany({
+      include: { producer: { select: { fullName: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.memberService.findMany({
+      include: { provider: { select: { fullName: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.serviceOrder.findMany({
+      include: {
+        service: { select: { title: true, category: true, storeTier: true } },
+        buyer: { select: { fullName: true } },
+        provider: { select: { fullName: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.forceMajeureClaim.findMany({
+      include: {
+        user: { select: { fullName: true, memberProfile: { select: { memberNumber: true } } } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.founderDecisionState.findUnique({
+      where: { id: "singleton-founder-decisions" },
+    }),
   ]);
 
   const now = Date.now();
@@ -84,10 +130,84 @@ export default async function AdminPage() {
     }
   }
 
+  const activeStoreOrdersCount = {
+    kota: orders.filter((o) => o.storeTier === "KOTA" && o.currentStage !== "RECONCILIATION").length,
+    provinsi: orders.filter((o) => o.storeTier === "PROVINSI" && o.currentStage !== "RECONCILIATION").length,
+    nasional: orders.filter((o) => o.storeTier === "NASIONAL" && o.currentStage !== "RECONCILIATION").length,
+  };
+
   return (
     <AdminPortalClient
       actorName={session.user.fullName}
+      actorRoles={session.roleCodes}
+      defaultRegionalLevel={defaultLevel}
+      initialTab={resolved.level ? "wilayah" : undefined}
       stakeholderCounts={stakeholderCountsMap}
+      activeStoreOrdersCount={activeStoreOrdersCount}
+      regionalProducts={products.map((p) => ({
+        id: p.id,
+        sku: p.sku,
+        name: p.name,
+        retailPrice: p.retailPrice,
+        stock: p.stock,
+        storeTier: p.storeTier,
+        curationStatus: p.curationStatus,
+        curationFeedback: p.curationFeedback,
+        cooperationScheme: p.cooperationScheme,
+        originCityLabel: p.originCityLabel,
+        producerName: p.producer.fullName,
+        soldCount: p.soldCount,
+      }))}
+      regionalServices={services.map((s) => ({
+        id: s.id,
+        code: s.code,
+        title: s.title,
+        category: s.category,
+        priceLabel: s.priceLabel,
+        storeTier: s.storeTier,
+        providerName: s.provider.fullName,
+        licenseType: s.licenseType,
+        licenseNumber: s.licenseNumber,
+        isPpiuVerified: s.isPpiuVerified,
+        verificationStatus: s.verificationStatus,
+      }))}
+      regionalServiceOrders={serviceOrders.map((so) => ({
+        id: so.id,
+        orderCode: so.orderCode,
+        serviceTitle: so.service.title,
+        serviceCategory: so.service.category,
+        storeTier: so.service.storeTier,
+        buyerName: so.buyer.fullName,
+        providerName: so.provider.fullName,
+        amount: so.amount,
+        isInquiryOnly: so.isInquiryOnly,
+        status: so.status,
+        createdAt: so.createdAt.toISOString(),
+      }))}
+      forceMajeureClaims={claims.map((c) => ({
+        id: c.id,
+        memberName: c.user.fullName,
+        memberNumber: c.user.memberProfile?.memberNumber ?? "-",
+        claimType: c.claimType,
+        documentType: c.documentType,
+        documentRef: c.documentRef,
+        description: c.description,
+        proposedRelief: c.proposedRelief,
+        status: c.status,
+        createdAt: c.createdAt.toISOString(),
+      }))}
+      founderDecision={{
+        financingOption: founderDecision?.financingOption ?? "BELUM_DIPUTUSKAN",
+        duesAgreed: founderDecision?.duesAgreed ?? false,
+        adminFeePurpose: founderDecision?.adminFeePurpose ?? "BELUM_DIPUTUSKAN",
+        regionalModel: founderDecision?.regionalModel ?? "BELUM_DIPUTUSKAN",
+        pilotCity: founderDecision?.pilotCity ?? "Jakarta Selatan",
+        arrearsRuleOption: founderDecision?.arrearsRuleOption ?? "BELUM_DIPUTUSKAN",
+        arrearsCustomNote: founderDecision?.arrearsCustomNote ?? "",
+        meetingDate: founderDecision?.meetingDate ?? "Desember 2026",
+        meetingPlace: founderDecision?.meetingPlace ?? "Kantor Pusat KODRATI Jakarta Selatan",
+        chairperson: founderDecision?.chairperson ?? "Engeline Kawilarang",
+      }}
       kpis={{
         activeMembers: members.filter((m) => m.status === "ACTIVE").length,
         tradingRevenue,

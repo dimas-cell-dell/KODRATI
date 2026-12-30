@@ -13,12 +13,13 @@ import {
   Copy,
   Check,
   Lock,
+  WalletCards,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
-import { formatDateID } from "@/lib/format";
 import { useToast } from "./ToastProvider";
 import { useSpatialCapabilities } from "./spatial/useSpatialCapabilities";
 import { PortalOverlay } from "./spatial/PortalOverlay";
+import { getMemberTier } from "@/lib/domain";
 
 interface MemberEKtaCardProps {
   fullName: string;
@@ -28,16 +29,23 @@ interface MemberEKtaCardProps {
   regionalUnitName: string;
   status: string;
   tierLevel?: string;
+  qrOpaqueToken: string;
+  cardValidUntil?: string;
+  forceMajeureActive?: boolean;
+  showFlipToggleBar?: boolean;
 }
 
 export function MemberEKtaCard({
   fullName,
   memberNumber,
-  joinedAt,
   stakeholderLabel,
   regionalUnitName,
   status,
-  tierLevel = "SILVER",
+  tierLevel = "CLASSIC",
+  qrOpaqueToken,
+  cardValidUntil = "2028-12-31",
+  forceMajeureActive = false,
+  showFlipToggleBar = true,
 }: MemberEKtaCardProps) {
   const { pushToast } = useToast();
   const { tiltEnabled, reducedMotion } = useSpatialCapabilities();
@@ -58,7 +66,6 @@ export function MemberEKtaCard({
     return () => window.removeEventListener("keydown", onKey);
   }, [expanded]);
 
-  // Subtle authoritative 3D micro-tilt (±6°) with zero React re-renders
   const rawRx = useMotionValue(0);
   const rawRy = useMotionValue(0);
   const rawSheenX = useMotionValue(50);
@@ -67,18 +74,37 @@ export function MemberEKtaCard({
   const rotateX = useSpring(rawRx, { stiffness: 220, damping: 24, mass: 0.7 });
   const rotateY = useSpring(rawRy, { stiffness: 220, damping: 24, mass: 0.7 });
 
-  const tierKey = (tierLevel || "SILVER").toUpperCase();
+  const tierSpec = getMemberTier(tierLevel);
+  const isDarkCard = tierSpec.code === "PLATINUM";
 
-  const specularBg = useMotionTemplate`radial-gradient(280px circle at ${rawSheenX}% ${rawSheenY}%, rgba(254, 240, 138, 0.22), rgba(255,255,255,0.05) 45%, transparent 72%)`;
+  const surfaceClass =
+    tierSpec.code === "PLATINUM"
+      ? "kta-card-platinum"
+      : tierSpec.code === "GOLD"
+        ? "kta-card-gold"
+        : tierSpec.code === "SILVER"
+          ? "kta-card-silver"
+          : "kta-card-classic";
 
-  const qrPayload = JSON.stringify({
-    org: "KOPERASI KODRATI",
-    memberNo: memberNumber,
-    name: fullName,
-    status,
-    tier: tierKey,
-    verified: true,
-  });
+  const statusBadge = forceMajeureActive
+    ? { label: "Keringanan Force Majeure", cls: "bg-amber-600 text-white" }
+    : status === "ACTIVE"
+      ? { label: "Aktif", cls: "bg-emerald-600 text-white" }
+      : status === "PASSIVE"
+        ? { label: "Pasif", cls: "bg-amber-600 text-white" }
+        : { label: status, cls: "bg-kodrati-crimson text-white" };
+
+  const validLabel = (() => {
+    const d = new Date(cardValidUntil);
+    if (Number.isNaN(d.getTime())) return "12/2028";
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    return `${mm}/${d.getFullYear()}`;
+  })();
+
+  const specularBg = useMotionTemplate`radial-gradient(280px circle at ${rawSheenX}% ${rawSheenY}%, rgba(254, 240, 138, 0.22), rgba(255,255,255,0.06) 45%, transparent 72%)`;
+
+  // UU PDP No. 27/2022 Non-PII Compliance: QR ONLY encodes the opaque random token!
+  const qrPayload = qrOpaqueToken;
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!tiltEnabled || !hitboxRef.current) return;
@@ -87,8 +113,8 @@ export function MemberEKtaCard({
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
 
-    rawRx.set((0.5 - py) * 12); // ±6°
-    rawRy.set((px - 0.5) * 12); // ±6°
+    rawRx.set((0.5 - py) * 10);
+    rawRy.set((px - 0.5) * 10);
     rawSheenX.set((1 - px) * 100);
     rawSheenY.set((1 - py) * 100);
   }
@@ -107,22 +133,17 @@ export function MemberEKtaCard({
       pushToast({
         type: "success",
         title: "Nomor Anggota Disalin",
-        description: `${memberNumber} siap ditempel untuk verifikasi atau transaksi.`,
+        description: `${memberNumber} siap digunakan untuk verifikasi cabang.`,
       });
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      pushToast({
-        type: "info",
-        title: "Nomor Anggota",
-        description: memberNumber,
-      });
+      pushToast({ type: "info", title: "Nomor Anggota", description: memberNumber });
     }
   }
 
   return (
     <>
       <div className="relative w-full">
-        {/* Outer Stationary Hitbox — Hover Stability Rule */}
         <div
           ref={hitboxRef}
           onPointerMove={handlePointerMove}
@@ -141,7 +162,7 @@ export function MemberEKtaCard({
                   }
                 : undefined
             }
-            className="relative aspect-[1.66/1] w-full"
+            className="relative aspect-[1.64/1] w-full"
           >
             <motion.div
               animate={reducedMotion ? { rotateY: 0 } : { rotateY: flipped ? 180 : 0 }}
@@ -153,52 +174,33 @@ export function MemberEKtaCard({
               style={{ transformStyle: "preserve-3d" }}
               className="relative h-full w-full"
             >
-              {/* ============ FRONT FACE (Exact Gambar 2 + Official Logo) ============ */}
+              {/* ============ FRONT FACE (4 Official Tier Colors + Explicit Tier Name) ============ */}
               <div
                 aria-hidden={flipped}
-                className={`kodrati-ekta-surface backface-hidden absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[18px] border border-white/25 p-4 text-white shadow-[0_14px_34px_-8px_rgba(7,26,51,0.52),inset_0_1px_0_rgba(255,255,255,0.28)] sm:p-5 ${
+                className={`${surfaceClass} backface-hidden absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[18px] p-4 sm:p-5 ${
                   reducedMotion && flipped ? "pointer-events-none opacity-0" : "opacity-100"
                 }`}
                 style={{ transformStyle: "preserve-3d" }}
               >
+                {/* Decorative Ribbon */}
                 <svg
-                  className="pointer-events-none absolute inset-0 h-full w-full opacity-95"
-                  style={tiltEnabled ? { transform: "translateZ(10px)" } : undefined}
+                  className="pointer-events-none absolute inset-0 h-full w-full opacity-35"
                   viewBox="0 0 420 256"
                   fill="none"
                   preserveAspectRatio="none"
                   aria-hidden="true"
                 >
-                  <g opacity="0.14" fill="var(--color-kodrati-gold-light)">
-                    <path d="M300 220 C275 180 265 135 288 86 C315 112 328 158 300 220 Z" />
-                    <path d="M294 218 C252 195 224 166 226 128 C262 138 286 168 294 218 Z" />
-                    <path d="M306 218 C346 196 372 164 368 128 C334 138 312 168 306 218 Z" />
-                  </g>
                   <path
-                    d="M-20 232 C 95 188, 195 245, 322 184 C 365 162, 405 142, 440 128 L 440 164 C 388 188, 336 214, 272 232 C 165 262, 74 215, -20 254 Z"
-                    fill="url(#kodratiGoldRibbonClean)"
-                    fillOpacity="0.48"
+                    d="M-20 226 C 95 184, 195 240, 322 180 C 365 158, 405 138, 440 124 L 440 160 C 388 184, 336 210, 272 228 C 165 256, 74 212, -20 248 Z"
+                    fill={
+                      tierSpec.code === "CLASSIC"
+                        ? "var(--color-kodrati-crimson)"
+                        : tierSpec.code === "SILVER"
+                          ? "var(--color-kodrati-navy)"
+                          : "var(--color-kodrati-gold)"
+                    }
+                    fillOpacity="0.22"
                   />
-                  <path
-                    d="M-12 240 C 102 198, 204 252, 335 190 C 378 168, 412 152, 440 140"
-                    stroke="url(#kodratiGoldRibbonClean)"
-                    strokeWidth="2.5"
-                    strokeOpacity="0.95"
-                  />
-                  <defs>
-                    <linearGradient
-                      id="kodratiGoldRibbonClean"
-                      x1="0"
-                      y1="230"
-                      x2="420"
-                      y2="130"
-                      gradientUnits="userSpaceOnUse"
-                    >
-                      <stop stopColor="var(--color-kodrati-gold-dark)" />
-                      <stop offset="0.52" stopColor="var(--color-kodrati-gold-light)" />
-                      <stop offset="1" stopColor="var(--color-kodrati-gold)" />
-                    </linearGradient>
-                  </defs>
                 </svg>
 
                 {tiltEnabled && (
@@ -211,71 +213,118 @@ export function MemberEKtaCard({
                   />
                 )}
 
+                {/* Top Row: Official Logo + Status & Tier Badge */}
                 <div
                   className="relative z-20 flex items-start justify-between gap-2"
-                  style={tiltEnabled ? { transform: "translateZ(18px)" } : undefined}
+                  style={tiltEnabled ? { transform: "translateZ(16px)" } : undefined}
                 >
-                  <BrandLogo variant="ekta" />
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setFlipped((f) => !f)}
-                      aria-pressed={flipped}
-                      aria-label="Balik Kartu e-KTA 180 derajat"
-                      title="Balik Kartu 3D"
-                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-white/90 ring-1 ring-white/25 transition hover:bg-white/25"
+                  <div className="flex items-center gap-2">
+                    <div className="rounded-lg bg-white/95 px-2 py-1 shadow-xs ring-1 ring-slate-200/70">
+                      <BrandLogo variant="full" size="sm" />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setFlipped((f) => !f)}
+                        aria-pressed={flipped}
+                        aria-label="Lihat sisi belakang Kartu e-KTA"
+                        title="Lihat sisi belakang"
+                        className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
+                          isDarkCard
+                            ? "bg-white/15 text-kodrati-gold-light ring-1 ring-kodrati-gold/40 hover:bg-white/25"
+                            : "bg-kodrati-navy/10 text-kodrati-navy ring-1 ring-kodrati-navy/15 hover:bg-kodrati-navy/20"
+                        }`}
+                      >
+                        <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide shadow-xs ${statusBadge.cls}`}
+                      >
+                        {statusBadge.label}
+                      </span>
+                    </div>
+                    {/* Explicit Tier Name Badge (MANDATORY) */}
+                    <span
+                      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10.5px] font-extrabold tracking-wide uppercase ${
+                        isDarkCard
+                          ? "bg-kodrati-gold text-kodrati-navy"
+                          : tierSpec.code === "CLASSIC"
+                            ? "bg-kodrati-crimson text-white"
+                            : "bg-kodrati-navy text-white"
+                      }`}
                     >
-                      <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <span className="inline-flex items-center rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-extrabold tracking-wider text-white shadow-sm">
-                      {status === "ACTIVE" ? "AKTIF" : status}
+                      {tierSpec.name}
                     </span>
                   </div>
                 </div>
 
+                {/* Bottom Row: Member Identity + Validity */}
                 <div
                   className="relative z-20 flex items-end justify-between gap-3"
                   style={{ transformStyle: "preserve-3d" }}
                 >
                   <div
-                    className="min-w-0"
-                    style={tiltEnabled ? { transform: "translateZ(22px)" } : undefined}
+                    className="min-w-0 flex-1"
+                    style={tiltEnabled ? { transform: "translateZ(20px)" } : undefined}
                   >
-                    <p className="truncate text-[17px] font-extrabold tracking-wide text-white uppercase sm:text-[19px]">
+                    <p
+                      className={`truncate text-[16px] font-extrabold tracking-wide uppercase sm:text-[18px] ${
+                        isDarkCard ? "text-kodrati-gold-light" : "text-kodrati-navy"
+                      }`}
+                    >
                       {fullName}
                     </p>
-                    <p className="mt-1 text-[10px] font-medium text-slate-200/85">Nomor Anggota</p>
-                    <p className="tabular-nums text-[13px] font-bold tracking-wider text-white sm:text-[14px]">
+                    <p
+                      className={`tabular-nums mt-0.5 text-[12.5px] font-extrabold tracking-wider sm:text-[13.5px] ${
+                        isDarkCard ? "text-white" : "text-slate-900"
+                      }`}
+                    >
                       {memberNumber}
                     </p>
-                    <p className="mt-1.5 text-[10px] font-medium text-slate-200/85">Anggota Sejak</p>
-                    <p className="tabular-nums text-[12px] font-bold text-white">
-                      {formatDateID(joinedAt)}
+                    <p
+                      className={`mt-1 truncate text-[11px] font-semibold ${
+                        isDarkCard ? "text-slate-300" : "text-slate-700"
+                      }`}
+                    >
+                      {regionalUnitName}
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setExpanded(true)}
-                    aria-label="Perbesar QR Code Kartu Anggota Digital e-KTA"
-                    style={tiltEnabled ? { transform: "translateZ(28px)" } : undefined}
-                    className="group/qr relative shrink-0 rounded-xl bg-white p-1.5 shadow-[0_10px_20px_rgba(0,0,0,0.38)] ring-1 ring-white transition hover:scale-[1.04] active:scale-[0.97]"
-                  >
-                    <QRCodeSVG
-                      value={qrPayload}
-                      size={64}
-                      level="M"
-                      fgColor="var(--color-kodrati-navy)"
-                    />
-                    <span className="sr-only">Lihat QR penuh</span>
-                    <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-kodrati-blue text-white shadow">
-                      <Maximize2 className="h-2.5 w-2.5" aria-hidden="true" />
-                    </span>
-                  </button>
+                  <div className="shrink-0 text-right">
+                    <p
+                      className={`text-[10px] font-semibold ${
+                        isDarkCard ? "text-slate-400" : "text-slate-600"
+                      }`}
+                    >
+                      Berlaku s/d
+                    </p>
+                    <p
+                      className={`tabular-nums text-xs font-extrabold ${
+                        isDarkCard ? "text-kodrati-gold-light" : "text-kodrati-navy"
+                      }`}
+                    >
+                      {validLabel}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setExpanded(true)}
+                      className={`mt-1.5 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition ${
+                        isDarkCard
+                          ? "bg-white/15 text-white hover:bg-white/25"
+                          : "bg-kodrati-navy text-white hover:bg-kodrati-navy-hover"
+                      }`}
+                    >
+                      <Maximize2 className="h-3 w-3" aria-hidden="true" />
+                      QR KTA
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* ============ BACK FACE (180° Flipped) ============ */}
+              {/* ============ BACK FACE (Crimson KODRATI + Non-PII QR + e-Money Partner Slot) ============ */}
               <div
                 aria-hidden={!flipped}
                 style={
@@ -283,80 +332,100 @@ export function MemberEKtaCard({
                     ? undefined
                     : { transform: "rotateY(180deg)", transformStyle: "preserve-3d" }
                 }
-                className={`kodrati-ekta-surface backface-hidden absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[18px] border border-white/25 p-4 text-white shadow-[0_14px_34px_-8px_rgba(7,26,51,0.52),inset_0_1px_0_rgba(255,255,255,0.28)] sm:p-5 ${
+                className={`kta-card-back backface-hidden absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[18px] p-4 text-white sm:p-5 ${
                   reducedMotion && !flipped ? "pointer-events-none opacity-0" : "opacity-100"
                 }`}
               >
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-3.5 h-6 bg-gradient-to-r from-slate-950/75 via-kodrati-gold/30 to-slate-950/75"
-                />
-
-                <div className="relative z-10 mt-5 flex items-center justify-between gap-3">
+                <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200 ring-1 ring-emerald-400/40">
+                    <div className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white ring-1 ring-white/30">
                       <Lock className="h-3 w-3" aria-hidden="true" />
-                      Dilindungi UU PDP No. 27/2022
+                      QR Token Acak Non-PII (UU PDP)
                     </div>
-                    <p className="truncate text-xs font-extrabold text-white">{regionalUnitName}</p>
-                    <p className="truncate text-[11px] font-semibold text-kodrati-gold-light">
-                      {stakeholderLabel}
+                    <p className="text-xs font-extrabold text-white">
+                      Pindai di toko — Layanan anggota KODRATI
                     </p>
-                    <p className="tabular-nums text-[11px] text-slate-200">
-                      ID: <strong className="text-white">{memberNumber}</strong>
+                    <p className="text-[10.5px] leading-snug text-red-100">
+                      Data anggota dibuka lewat server terautentikasi sesuai hak akses petugas.
+                    </p>
+                    <p className="text-[10.5px] font-semibold text-white/90">
+                      Layanan: (021) 8370-2026 • layanan@kodrati.id
                     </p>
                   </div>
 
-                  <div className="shrink-0 rounded-xl bg-white p-1.5 shadow-lg">
-                    <QRCodeSVG
-                      value={qrPayload}
-                      size={74}
-                      level="H"
-                      fgColor="var(--color-kodrati-navy)"
-                    />
-                  </div>
-                </div>
-
-                <div className="relative z-10 flex items-center gap-2 pt-2">
-                  <button
-                    type="button"
-                    tabIndex={flipped ? 0 : -1}
-                    onClick={() => setFlipped(false)}
-                    className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-xl bg-white/15 px-2.5 text-[11px] font-bold text-white ring-1 ring-white/25 transition hover:bg-white/25"
-                  >
-                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Depan
-                  </button>
-                  <button
-                    type="button"
-                    tabIndex={flipped ? 0 : -1}
-                    onClick={handleCopyMemberNumber}
-                    className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/15 px-2.5 text-[11px] font-bold text-white ring-1 ring-white/25 transition hover:bg-white/25"
-                  >
-                    {copied ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    {copied ? "Tersalin" : "Salin No."}
-                  </button>
                   <button
                     type="button"
                     tabIndex={flipped ? 0 : -1}
                     onClick={() => setExpanded(true)}
-                    className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-kodrati-gold px-2.5 text-[11px] font-extrabold text-kodrati-navy shadow transition hover:bg-kodrati-gold-light"
+                    aria-label="Perbesar QR Token e-KTA"
+                    className="shrink-0 rounded-xl bg-white p-1.5 shadow-lg transition hover:scale-[1.04]"
                   >
-                    <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                    Cetak QR
+                    <QRCodeSVG
+                      value={qrPayload}
+                      size={74}
+                      level="M"
+                      fgColor="var(--color-kodrati-navy)"
+                    />
                   </button>
+                </div>
+
+                {/* Partner e-Money Future Slot + Action Row */}
+                <div className="flex items-center justify-between gap-2 pt-2">
+                  <div className="flex items-center gap-1.5 rounded-lg border border-dashed border-white/55 bg-white/12 px-2.5 py-1.5 text-[10px] font-bold text-white">
+                    <WalletCards className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Ruang logo mitra e-money kelak</span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      tabIndex={flipped ? 0 : -1}
+                      onClick={handleCopyMemberNumber}
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-lg bg-white/15 px-2 text-[10.5px] font-bold text-white ring-1 ring-white/25 hover:bg-white/25"
+                    >
+                      {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      NIA
+                    </button>
+                    <button
+                      type="button"
+                      tabIndex={flipped ? 0 : -1}
+                      onClick={() => setExpanded(true)}
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-lg bg-white px-2.5 text-[10.5px] font-extrabold text-kodrati-crimson shadow hover:bg-red-50"
+                    >
+                      <Printer className="h-3 w-3" aria-hidden="true" />
+                      Perbesar
+                    </button>
+                  </div>
                 </div>
               </div>
             </motion.div>
           </motion.div>
         </div>
+
+        {/* Explicit Front/Back Toggle Button Below Card */}
+        {showFlipToggleBar && (
+          <div className="mt-2.5 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setFlipped((f) => !f)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-bold text-kodrati-navy shadow-xs transition hover:bg-slate-50"
+            >
+              <RotateCw className="h-3.5 w-3.5 text-kodrati-blue" aria-hidden="true" />
+              {flipped ? "Lihat sisi depan" : "Lihat sisi belakang"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-slate-50"
+            >
+              <Maximize2 className="h-3.5 w-3.5 text-kodrati-crimson" aria-hidden="true" />
+              Perbesar QR
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Expanded e-KTA Digital Verification Dialog — Rendered via Portal at document.body */}
+      {/* Expanded e-KTA Digital Verification Dialog */}
       {expanded && (
         <PortalOverlay>
           <div
@@ -370,56 +439,65 @@ export function MemberEKtaCard({
               className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-emerald-600" />
-                <h2 className="text-base font-bold text-slate-900">
-                  Kartu Anggota Digital (e-KTA)
-                </h2>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 text-emerald-600" />
+                  <h2 className="text-base font-bold text-slate-900">
+                    QR Token e-KTA KODRATI (Non-PII)
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExpanded(false)}
+                  aria-label="Tutup tampilan e-KTA"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setExpanded(false)}
-                aria-label="Tutup tampilan e-KTA"
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
 
-            <div className="mt-5 flex flex-col items-center text-center">
-              <BrandLogo variant="full" size="sm" className="mb-3" />
-              <div className="rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
-                <QRCodeSVG
-                  value={qrPayload}
-                  size={180}
-                  level="H"
-                  fgColor="var(--color-kodrati-navy)"
-                />
+              <div className="mt-5 flex flex-col items-center text-center">
+                <BrandLogo variant="full" size="sm" className="mb-3" />
+                <div className="rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
+                  <QRCodeSVG
+                    value={qrPayload}
+                    size={180}
+                    level="M"
+                    fgColor="var(--color-kodrati-navy)"
+                  />
+                </div>
+                <p className="mt-4 text-lg font-extrabold text-slate-900 uppercase">{fullName}</p>
+                <p className="tabular-nums text-sm font-bold text-kodrati-navy">{memberNumber}</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {stakeholderLabel} • {regionalUnitName}
+                </p>
+                <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    {tierSpec.name} • {statusBadge.label}
+                  </span>
+                </div>
+                <div className="mt-3 w-full rounded-xl border border-blue-100 bg-blue-50/70 px-3 py-2.5 text-left text-[11px] leading-relaxed text-slate-700">
+                  <p className="font-bold text-kodrati-navy">Keamanan UU PDP No. 27/2022:</p>
+                  <p className="mt-0.5">
+                    Payload QR hanya berisi token acak{" "}
+                    <code className="rounded bg-white px-1 py-0.5 font-mono text-[10px] text-kodrati-navy">
+                      {qrOpaqueToken.slice(0, 18)}…
+                    </code>{" "}
+                    tanpa nama/NIK/status plaintext. Petugas toko memindai QR untuk memverifikasi status aktif dan mencatat transaksi masuk Jasa Usaha SHU.
+                  </p>
+                </div>
               </div>
-              <p className="mt-4 text-lg font-extrabold text-slate-900 uppercase">{fullName}</p>
-              <p className="tabular-nums text-sm font-bold text-kodrati-navy">{memberNumber}</p>
-              <p className="mt-1 text-xs text-slate-600">
-                {stakeholderLabel} • {regionalUnitName}
-              </p>
-              <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Terverifikasi Multi Pihak • Level {tierKey}
-              </span>
-              <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
-                Tunjukkan QR ini untuk absensi Rapat Kelompok Pihak / RAT, verifikasi serah terima pasokan QC, atau diskon transaksi UMKM di Unit Daerah KODRATI.
-              </p>
-            </div>
 
-            <div className="mt-5 flex gap-2.5">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-kodrati-navy text-xs font-bold text-white hover:bg-kodrati-navy-hover"
-              >
-                <Printer className="h-4 w-4" />
-                Cetak / Simpan PDF
-              </button>
+              <div className="mt-5 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-kodrati-navy text-xs font-bold text-white hover:bg-kodrati-navy-hover"
+                >
+                  <Printer className="h-4 w-4" />
+                  Cetak / Simpan PDF
+                </button>
                 <button
                   type="button"
                   onClick={() => setExpanded(false)}

@@ -15,10 +15,10 @@ interface TransaksiClientProps {
 
 const TX_FILTERS = [
   { key: "ALL", label: "Semua" },
-  { key: "SIMPANAN_WAJIB", label: "Simpanan" },
-  { key: "TABUNGAN_SETOR", label: "Tabungan" },
-  { key: "MARKETPLACE", label: "Marketplace" },
-  { key: "CROWDFUNDING", label: "Crowdfunding" },
+  { key: "SIMPANAN_WAJIB", label: "Iuran & Simpanan" },
+  { key: "BELANJA_TOKO", label: "Belanja Toko" },
+  { key: "PESANAN_JASA", label: "Jasa Anggota" },
+  { key: "CROWDFUNDING", label: "Modal Penyertaan" },
   { key: "POIN_BONUS", label: "Poin" },
 ];
 
@@ -34,10 +34,10 @@ export function TransaksiClient({
   const filtered = useMemo(() => {
     return transactions.filter((t) => {
       if (filter !== "ALL") {
-        if (filter === "SIMPANAN_WAJIB" && !t.txType.startsWith("SIMPANAN")) return false;
-        if (filter === "TABUNGAN_SETOR" && !t.txType.startsWith("TABUNGAN") && t.txType !== "TRANSFER") return false;
+        if (filter === "SIMPANAN_WAJIB" && !t.txType.startsWith("SIMPANAN") && t.txType !== "BIAYA_ADMIN_KARTU" && t.txType !== "PENEMPATAN_JAMINAN") return false;
+        if (filter === "BELANJA_TOKO" && t.txType !== "BELANJA_TOKO" && t.txType !== "MARKETPLACE") return false;
+        if (filter === "PESANAN_JASA" && t.txType !== "PESANAN_JASA") return false;
         if (filter === "POIN_BONUS" && !t.txType.startsWith("POIN")) return false;
-        if (filter === "MARKETPLACE" && t.txType !== "MARKETPLACE") return false;
         if (filter === "CROWDFUNDING" && t.txType !== "CROWDFUNDING") return false;
       }
       if (search.trim()) {

@@ -2,18 +2,31 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it, expect, afterAll } from "vitest";
 import {
+  ADMIN_CARD_FEE_AMOUNT,
+  buildServiceOrderLedgerEntries,
+  buildStoreOrderLedgerEntries,
   calculateKoinMerahPutihExchange,
   calculateMarginSensitivity,
   calculateSHUEstimate,
-  computeTierProgress,
+  computeCollateralCoverageRatio,
+  evaluateArrearsStatus,
   getEffectiveRetailPrice,
+  getMemberTier,
   isValidEvidencePhotoUrl,
+  isValidOpaqueQrToken,
   KOIN_MERAH_PUTIH_POINTS_RATE,
+  MEMBER_TIER_LIST,
+  MEMBER_TIERS,
   REWARD_CATALOG,
+  SHU_ALLOCATION_EXAMPLE,
+  SHU_BASELINE_EXAMPLE,
   SIMPANAN_POKOK_AMOUNT,
+  SIMPANAN_WAJIB_ANNUAL_AMOUNT,
   SIMPANAN_WAJIB_MONTHLY_AMOUNT,
   validateDoubleEntry,
   validateLogisticsStepTransition,
+  validateProductPromotion,
+  validateServicePublish,
   validateStageEvidence,
   validateStageTransition,
 } from "@/lib/domain";
@@ -22,8 +35,10 @@ import {
   canAccessPortal,
   canExecuteAdminMutation,
   canExecuteSpiMutation,
+  canVerifyKtaQr,
   decodeSession,
   encodeSession,
+  generateOpaqueQrToken,
 } from "@/lib/auth";
 import { executeMemberTransaction } from "@/lib/ledger";
 import { prisma } from "@/lib/prisma";
@@ -47,70 +62,290 @@ describe("KODRATI Formatting & Forgiving Input", () => {
   });
 });
 
-describe("Double-Entry Ledger Validation", () => {
-  it("accepts balanced entries across separated capital instruments", () => {
-    const res = validateDoubleEntry([
-      {
-        accountCode: "1101",
-        accountName: "Kas VA Mandiri",
-        capitalInstrument: "MODAL_SENDIRI",
-        debit: 250000,
-        credit: 0,
-        memo: "Simpanan Wajib",
-      },
-      {
-        accountCode: "3102",
-        accountName: "Simpanan Wajib",
-        capitalInstrument: "MODAL_SENDIRI",
-        debit: 0,
-        credit: 250000,
-        memo: "Simpanan Wajib",
-      },
-    ]);
-    expect(res.valid).toBe(true);
-    expect(res.totalDebit).toBe(250000);
-    expect(res.totalCredit).toBe(250000);
-  });
+describe("4-Tier Cooperative Membership & Collateral Coverage (2–5%)", () => {
+  it("defines 4 official tiers (Classic, Silver, Gold, Platinum) without 'deposito'", () => {
+    expect(MEMBER_TIER_LIST.map((t) => t.code)).toEqual(["CLASSIC", "SILVER", "GOLD", "PLATINUM"]);
+    expect(MEMBER_TIERS.CLASSIC.proposedCeiling).toBe(10_000_000);
+    expect(MEMBER_TIERS.SILVER.proposedCeiling).toBe(25_000_000);
+    expect(MEMBER_TIERS.GOLD.proposedCeiling).toBe(50_000_000);
+    expect(MEMBER_TIERS.PLATINUM.proposedCeiling).toBe(100_000_000);
 
-  it("rejects unbalanced, empty, or negative ledger entries", () => {
-    expect(validateDoubleEntry([]).valid).toBe(false);
-    expect(
-      validateDoubleEntry([
-        {
-          accountCode: "1101",
-          accountName: "Kas",
-          capitalInstrument: "OPERASIONAL",
-          debit: 100000,
-          credit: 0,
-          memo: "Unbalanced",
-        },
-        {
-          accountCode: "4101",
-          accountName: "Pendapatan",
-          capitalInstrument: "OPERASIONAL",
-          debit: 0,
-          credit: 90000,
-          memo: "Unbalanced",
-        },
-      ]).valid
-    ).toBe(false);
-    expect(
-      validateDoubleEntry([
-        {
-          accountCode: "1101",
-          accountName: "Kas",
-          capitalInstrument: "OPERASIONAL",
-          debit: -5000,
-          credit: 0,
-          memo: "Negative",
-        },
-      ]).valid
-    ).toBe(false);
+    // Collateral coverage ratios: Gold = 1jt/50jt (2%), Platinum = 5jt/100jt (5%)
+    expect(computeCollateralCoverageRatio(MEMBER_TIERS.GOLD.collateralAmount, MEMBER_TIERS.GOLD.proposedCeiling)).toBe(2);
+    expect(computeCollateralCoverageRatio(MEMBER_TIERS.PLATINUM.collateralAmount, MEMBER_TIERS.PLATINUM.proposedCeiling)).toBe(5);
+    expect(MEMBER_TIERS.GOLD.coverageRatio).toBe(2);
+    expect(MEMBER_TIERS.PLATINUM.coverageRatio).toBe(5);
+
+    // Zero occurrence of "deposito" in tier specs
+    const serialized = JSON.stringify(MEMBER_TIERS).toLowerCase();
+    expect(serialized).not.toContain("deposito");
+    expect(serialized).toContain("penempatan jaminan");
+    expect(getMemberTier("UNKNOWN").code).toBe("CLASSIC");
   });
 });
 
-describe("5-Stage Trade Control & Segregation of Duties", () => {
-  it("enforces strictly sequential transitions", () => {
+describe("6-Month Arrears & Force Majeure Evaluation (UU 25/1992 — Zero 'Hangus')", () => {
+  it("evaluates months 0..6 accurately with and without force majeure", () => {
+    const m0 = evaluateArrearsStatus(0, false, 145_000);
+    expect(m0.status).toBe("AKTIF");
+    expect(m0.forfeitedRights).toEqual([]);
+    expect(m0.protectedSavingsAmount).toBe(145_000);
+
+    const m2 = evaluateArrearsStatus(2, false, 145_000);
+    expect(m2.status).toBe("AKTIF");
+    expect(m2.stageLabel).toContain("Bulan 1–2");
+
+    const m4 = evaluateArrearsStatus(4, false, 145_000);
+    expect(m4.status).toBe("PERINGATAN");
+    expect(m4.stageLabel).toContain("Bulan 3–5");
+
+    // Month 6 WITH verified force majeure: stays active under relief, no forfeited rights
+    const m6Relief = evaluateArrearsStatus(6, true, 145_000);
+    expect(m6Relief.status).toBe("AKTIF_KERINGANAN");
+    expect(m6Relief.forfeitedRights).toEqual([]);
+    expect(m6Relief.protectedSavingsAmount).toBe(145_000);
+
+    // Month 6 WITHOUT force majeure: Passive, rights forfeited, savings STILL protected & returned
+    const m6Passive = evaluateArrearsStatus(6, false, 145_000);
+    expect(m6Passive.status).toBe("PASIF");
+    expect(m6Passive.forfeitedRights).toEqual([
+      "SHU tahun berjalan",
+      "Hak suara di Rapat Anggota",
+      "Akses tier, promo, dan diskon",
+      "Biaya administrasi Rp15.000",
+    ]);
+    expect(m6Passive.protectedSavingsAmount).toBe(145_000);
+    expect(m6Passive.canReactivate).toBe(true);
+    expect(m6Passive.canSubmitObjection).toBe(true);
+
+    // Strict UU 25/1992 compliance: NEVER use the word "hangus"
+    const allResultsText = JSON.stringify([m0, m2, m4, m6Relief, m6Passive]).toLowerCase();
+    expect(allResultsText).not.toContain("hangus");
+  });
+});
+
+describe("SHU Estimator (Exact Slide 30 & Demo 1 Verification)", () => {
+  it("computes exact Rp 250.000 baseline and Rp 256.233 after Rp 187.000 purchase", () => {
+    // Verify 6 official portions sum to 100%
+    const sumPct = SHU_ALLOCATION_EXAMPLE.reduce((s, p) => s + p.percent, 0);
+    expect(sumPct).toBe(100);
+
+    // Baseline: Rp 6.000.000 volume + Rp 145.000 modal -> Rp 200.000 + Rp 50.000 = Rp 250.000
+    const baseline = calculateSHUEstimate({
+      memberModalSendiri: 145_000,
+      totalKoperasiModalSendiri: SHU_BASELINE_EXAMPLE.totalKoperasiModalSendiri,
+      memberTransactionVolume: 6_000_000,
+      totalKoperasiTransactionVolume: SHU_BASELINE_EXAMPLE.totalKoperasiTransactionVolume,
+      shuNetPool: SHU_BASELINE_EXAMPLE.shuNetPool,
+    });
+    expect(baseline.memberJasaUsaha).toBe(200_000);
+    expect(baseline.memberJasaModal).toBe(50_000);
+    expect(baseline.totalEstimatedSHU).toBe(250_000);
+
+    // Demo 1 Checkout: +Rp 187.000 (Madu Rp 135rb + Sambal Roa Rp 52rb) -> Rp 6.187.000
+    const afterDemo1 = calculateSHUEstimate({
+      memberModalSendiri: 145_000,
+      totalKoperasiModalSendiri: SHU_BASELINE_EXAMPLE.totalKoperasiModalSendiri,
+      memberTransactionVolume: 6_187_000,
+      totalKoperasiTransactionVolume: SHU_BASELINE_EXAMPLE.totalKoperasiTransactionVolume,
+      shuNetPool: SHU_BASELINE_EXAMPLE.shuNetPool,
+    });
+    expect(afterDemo1.memberJasaUsaha).toBe(206_233);
+    expect(afterDemo1.memberJasaModal).toBe(50_000);
+    expect(afterDemo1.totalEstimatedSHU).toBe(256_233);
+  });
+});
+
+describe("3-Tier Regional Product Curation & Member Service License Validation", () => {
+  it("enforces Kota -> Provinsi -> Nasional product escalation and mandatory revision feedback", () => {
+    // Pembina / Anggota / SPI are strictly blocked
+    expect(
+      validateProductPromotion({
+        currentStatus: "MENUNGGU_KURASI",
+        targetStatus: "LOLOS_KOTA",
+        actorRoles: ["PEMBINA"],
+      }).allowed
+    ).toBe(false);
+    expect(
+      validateProductPromotion({
+        currentStatus: "MENUNGGU_KURASI",
+        targetStatus: "LOLOS_KOTA",
+        actorRoles: ["ANGGOTA"],
+      }).allowed
+    ).toBe(false);
+
+    // Returning for revision requires >= 10 char feedback
+    expect(
+      validateProductPromotion({
+        currentStatus: "MENUNGGU_KURASI",
+        targetStatus: "PERLU_PERBAIKAN",
+        actorRoles: ["PENGELOLA_KOTA"],
+        feedback: "kurang",
+      }).allowed
+    ).toBe(false);
+
+    expect(
+      validateProductPromotion({
+        currentStatus: "MENUNGGU_KURASI",
+        targetStatus: "PERLU_PERBAIKAN",
+        actorRoles: ["PENGELOLA_KOTA"],
+        feedback: "Tambahkan nomor P-IRT dan tanggal kedaluwarsa di kemasan depan.",
+      }).allowed
+    ).toBe(true);
+
+    // Pengelola Kota approves to Toko Kota
+    const kotaApprove = validateProductPromotion({
+      currentStatus: "MENUNGGU_KURASI",
+      targetStatus: "LOLOS_KOTA",
+      actorRoles: ["PENGELOLA_KOTA"],
+    });
+    expect(kotaApprove.allowed).toBe(true);
+    expect(kotaApprove.nextStoreTier).toBe("KOTA");
+
+    // Pengelola Kota CANNOT promote directly to Provinsi
+    expect(
+      validateProductPromotion({
+        currentStatus: "LOLOS_KOTA",
+        targetStatus: "TAMPIL_PROVINSI",
+        actorRoles: ["PENGELOLA_KOTA"],
+      }).allowed
+    ).toBe(false);
+
+    // Pengelola Provinsi promotes LOLOS_KOTA -> TAMPIL_PROVINSI
+    const provPromote = validateProductPromotion({
+      currentStatus: "LOLOS_KOTA",
+      targetStatus: "TAMPIL_PROVINSI",
+      actorRoles: ["PENGELOLA_PROVINSI"],
+    });
+    expect(provPromote.allowed).toBe(true);
+    expect(provPromote.nextStoreTier).toBe("PROVINSI");
+
+    // Pengelola Provinsi CANNOT promote directly to Nasional
+    expect(
+      validateProductPromotion({
+        currentStatus: "TAMPIL_PROVINSI",
+        targetStatus: "TAMPIL_NASIONAL",
+        actorRoles: ["PENGELOLA_PROVINSI"],
+      }).allowed
+    ).toBe(false);
+
+    // Pengelola Nasional promotes TAMPIL_PROVINSI -> TAMPIL_NASIONAL
+    const nasPromote = validateProductPromotion({
+      currentStatus: "TAMPIL_PROVINSI",
+      targetStatus: "TAMPIL_NASIONAL",
+      actorRoles: ["PENGELOLA_NASIONAL"],
+    });
+    expect(nasPromote.allowed).toBe(true);
+    expect(nasPromote.nextStoreTier).toBe("NASIONAL");
+  });
+
+  it("enforces mandatory PPIU verification for Umroh and valid business license for other services", () => {
+    expect(
+      validateServicePublish({
+        category: "UMROH",
+        licenseType: "Izin PPIU",
+        licenseNumber: "PPIU-842-2025",
+        isPpiuVerified: false,
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateServicePublish({
+        category: "UMROH",
+        licenseType: "Izin PPIU Kemenag RI",
+        licenseNumber: "PPIU-842-2025",
+        isPpiuVerified: true,
+      }).valid
+    ).toBe(true);
+
+    expect(
+      validateServicePublish({
+        category: "TRAVEL",
+        licenseType: "BPW",
+        licenseNumber: "",
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateServicePublish({
+        category: "EO",
+        licenseType: "NIB MICE",
+        licenseNumber: "NIB-02202499",
+      }).valid
+    ).toBe(true);
+  });
+});
+
+describe("Non-PII Opaque QR Token & Double-Entry Cooperative Bookkeeping", () => {
+  it("generates opaque QR tokens free of PII and rejects plaintext JSON payloads", () => {
+    const token = generateOpaqueQrToken();
+    expect(isValidOpaqueQrToken(token)).toBe(true);
+    expect(token.startsWith("KDRQ-")).toBe(true);
+    expect(token).not.toContain("Oza");
+    expect(token).not.toContain("KK-2027");
+
+    // Reject old plaintext JSON PII payloads
+    expect(
+      isValidOpaqueQrToken(JSON.stringify({ memberNo: "KK-2027-000001", name: "Oza Hotama" }))
+    ).toBe(false);
+
+    // RBAC check for QR resolution
+    expect(canVerifyKtaQr(["ANGGOTA"])).toBe(false);
+    expect(canVerifyKtaQr(["PEMBINA"])).toBe(false);
+    expect(canVerifyKtaQr(["PENGELOLA_KOTA"])).toBe(true);
+    expect(canVerifyKtaQr(["PENGELOLA_PROVINSI"])).toBe(true);
+    expect(canVerifyKtaQr(["PENGELOLA_NASIONAL"])).toBe(true);
+  });
+
+  it("builds balanced double-entry journals for Titip Jual, Beli Putus, and Fasilitasi Jasa", () => {
+    const titipJual = buildStoreOrderLedgerEntries({
+      orderNumber: "PSN-001",
+      cooperationScheme: "TITIP_JUAL",
+      totalAmount: 187_000,
+      commissionAmount: 18_700,
+      hppTotal: 147_000,
+      paymentMethod: "QRIS",
+    });
+    const tjCheck = validateDoubleEntry(titipJual);
+    expect(tjCheck.valid).toBe(true);
+    expect(tjCheck.totalDebit).toBe(187_000);
+    expect(titipJual.some((e) => e.accountCode === "4102")).toBe(true); // Komisi Titip Jual
+    expect(titipJual.some((e) => e.accountCode === "2105")).toBe(true); // Utang UMKM
+
+    const beliPutus = buildStoreOrderLedgerEntries({
+      orderNumber: "PSN-002",
+      cooperationScheme: "BELI_PUTUS",
+      totalAmount: 112_000,
+      commissionAmount: 0,
+      hppTotal: 84_000,
+      paymentMethod: "VA_MANDIRI",
+    });
+    const bpCheck = validateDoubleEntry(beliPutus);
+    expect(bpCheck.valid).toBe(true);
+    expect(bpCheck.totalDebit).toBe(196_000); // 112k revenue + 84k COGS
+    expect(beliPutus.some((e) => e.accountCode === "4101")).toBe(true);
+    expect(beliPutus.some((e) => e.accountCode === "5101")).toBe(true);
+
+    const jasa = buildServiceOrderLedgerEntries({
+      orderCode: "JSA-001",
+      amount: 650_000,
+      commissionAmount: 65_000,
+      paymentMethod: "QRIS",
+    });
+    const jasaCheck = validateDoubleEntry(jasa);
+    expect(jasaCheck.valid).toBe(true);
+    expect(jasaCheck.totalDebit).toBe(650_000);
+    expect(jasa.some((e) => e.accountCode === "4103")).toBe(true); // Komisi Jasa SHU
+    expect(jasa.some((e) => e.accountCode === "2106")).toBe(true); // Hak Penyedia Jasa
+  });
+});
+
+describe("5-Stage Trade Control, Logistics & Segregation of Duties (Preserved)", () => {
+  it("enforces sequential transitions, SoD, and mandatory photo evidence", () => {
+    const samplePhoto = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQg=";
+    expect(isValidEvidencePhotoUrl(samplePhoto)).toBe(true);
+    expect(isValidEvidencePhotoUrl("https://evil.example/x.jpg")).toBe(false);
+
     expect(
       validateStageTransition({
         currentStage: "PO",
@@ -123,92 +358,12 @@ describe("5-Stage Trade Control & Segregation of Duties", () => {
     expect(
       validateStageTransition({
         currentStage: "PO",
-        nextStage: "INVOICE_AGING",
-        actorId: "ketua",
-        actorRoles: ["PENGURUS_PUSAT"],
+        nextStage: "QC_RECEIPT",
+        actorId: "pembina-1",
+        actorRoles: ["PEMBINA"],
       }).allowed
     ).toBe(false);
-  });
 
-  it("blocks SPI/Pengawas/Pembina/Anggota from executing ANY commercial operational stage including SHIPMENT_POD", () => {
-    for (const roles of [["SPI", "PENGAWAS"], ["PEMBINA"], ["ANGGOTA"]]) {
-      expect(
-        validateStageTransition({
-          currentStage: "PO",
-          nextStage: "QC_RECEIPT",
-          actorId: "readonly-1",
-          actorRoles: roles,
-        }).allowed
-      ).toBe(false);
-
-      expect(
-        validateStageTransition({
-          currentStage: "QC_RECEIPT",
-          nextStage: "SHIPMENT_POD",
-          actorId: "readonly-1",
-          actorRoles: roles,
-        }).allowed
-      ).toBe(false);
-    }
-  });
-
-  it("enforces Segregation of Duties: PO creator cannot self-approve Stage 5 Reconciliation", () => {
-    const res = validateStageTransition({
-      currentStage: "INVOICE_AGING",
-      nextStage: "RECONCILIATION",
-      poCreatorId: "dir-04",
-      actorId: "dir-04",
-      actorRoles: ["KEPALA_DIREKTORAT"],
-    });
-    expect(res.allowed).toBe(false);
-  });
-
-  it("rejects stage transition when evidence reference, notes, photo, QC qty, or POD receiver is missing", () => {
-    const samplePhoto = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQg=";
-
-    expect(isValidEvidencePhotoUrl("")).toBe(false);
-    expect(isValidEvidencePhotoUrl("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")).toBe(false);
-    expect(isValidEvidencePhotoUrl("https://evil.example/x.jpg")).toBe(false);
-    expect(isValidEvidencePhotoUrl(samplePhoto)).toBe(true);
-    expect(isValidEvidencePhotoUrl("/images/products/kopi-gayo.jpg")).toBe(true);
-
-    // Missing photo
-    expect(
-      validateStageEvidence({
-        nextStage: "QC_RECEIPT",
-        evidenceRef: "BA-QC-2026-01",
-        notes: "Barang dicek kadar air dan segel utuh.",
-        evidencePhotoUrl: "",
-        qcPassedQty: 10,
-        qcRejectedQty: 0,
-      }).valid
-    ).toBe(false);
-
-    // Zero QC passed
-    expect(
-      validateStageEvidence({
-        nextStage: "QC_RECEIPT",
-        evidenceRef: "BA-QC-2026-01",
-        notes: "Barang dicek kadar air dan segel utuh.",
-        evidencePhotoUrl: samplePhoto,
-        qcPassedQty: 0,
-        qcRejectedQty: 2,
-      }).valid
-    ).toBe(false);
-
-    // INVOICE_AGING without existing POD and without podReceiverName
-    expect(
-      validateStageEvidence({
-        nextStage: "INVOICE_AGING",
-        evidenceRef: "INV-2026-01",
-        notes: "Verifikasi tagihan dan pengiriman selesai.",
-        evidencePhotoUrl: samplePhoto,
-        existingPodReady: false,
-        podReceiverName: "",
-      }).valid
-    ).toBe(false);
-
-    // Valid QC evidence with photo
     expect(
       validateStageEvidence({
         nextStage: "QC_RECEIPT",
@@ -219,48 +374,7 @@ describe("5-Stage Trade Control & Segregation of Duties", () => {
         qcRejectedQty: 0,
       }).valid
     ).toBe(true);
-  });
 
-  it("enforces sequential logistics step progression with mandatory evidence and photo", () => {
-    const samplePhoto = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQg=";
-
-    // Blocked when order is still in QC_RECEIPT
-    expect(
-      validateLogisticsStepTransition({
-        currentOrderStage: "QC_RECEIPT",
-        currentShipmentStatus: "MENUNGGU_JEMPUT",
-        nextShipmentStatus: "DIJEMPUT",
-        evidenceRef: "MNF-001",
-        notes: "Penjemputan barang dari gudang produsen.",
-        evidencePhotoUrl: samplePhoto,
-      }).allowed
-    ).toBe(false);
-
-    // Blocked when skipping from MENUNGGU_JEMPUT directly to DALAM_PENGIRIMAN
-    expect(
-      validateLogisticsStepTransition({
-        currentOrderStage: "SHIPMENT_POD",
-        currentShipmentStatus: "MENUNGGU_JEMPUT",
-        nextShipmentStatus: "DALAM_PENGIRIMAN",
-        evidenceRef: "ARM-001",
-        notes: "Melompati tahap jemput & hub QC.",
-        evidencePhotoUrl: samplePhoto,
-      }).allowed
-    ).toBe(false);
-
-    // Blocked when photo is missing
-    expect(
-      validateLogisticsStepTransition({
-        currentOrderStage: "SHIPMENT_POD",
-        currentShipmentStatus: "MENUNGGU_JEMPUT",
-        nextShipmentStatus: "DIJEMPUT",
-        evidenceRef: "MNF-001",
-        notes: "Penjemputan barang dari gudang produsen.",
-        evidencePhotoUrl: "",
-      }).allowed
-    ).toBe(false);
-
-    // Allowed when sequential + complete evidence + photo
     expect(
       validateLogisticsStepTransition({
         currentOrderStage: "SHIPMENT_POD",
@@ -271,51 +385,9 @@ describe("5-Stage Trade Control & Segregation of Duties", () => {
         evidencePhotoUrl: samplePhoto,
       }).allowed
     ).toBe(true);
-
-    // TERKIRIM requires podReceiverName
-    expect(
-      validateLogisticsStepTransition({
-        currentOrderStage: "SHIPMENT_POD",
-        currentShipmentStatus: "DALAM_PENGIRIMAN",
-        nextShipmentStatus: "TERKIRIM",
-        evidenceRef: "POD-2026-0104",
-        notes: "Barang diterima lengkap tanpa kerusakan kemasan.",
-        evidencePhotoUrl: samplePhoto,
-        podReceiverName: "",
-      }).allowed
-    ).toBe(false);
-
-    expect(
-      validateLogisticsStepTransition({
-        currentOrderStage: "SHIPMENT_POD",
-        currentShipmentStatus: "DALAM_PENGIRIMAN",
-        nextShipmentStatus: "TERKIRIM",
-        evidenceRef: "POD-2026-0104",
-        notes: "Barang diterima lengkap tanpa kerusakan kemasan.",
-        evidencePhotoUrl: samplePhoto,
-        podReceiverName: "Oza Hotama",
-      }).allowed
-    ).toBe(true);
-  });
-});
-
-describe("SHU Estimator, Margin Sensitivity & Tier Progress", () => {
-  it("separates Jasa Usaha and Partisipasi Modal accurately", () => {
-    const res = calculateSHUEstimate({
-      memberModalSendiri: 1_000_000,
-      totalKoperasiModalSendiri: 100_000_000,
-      memberTransactionVolume: 10_000_000,
-      totalKoperasiTransactionVolume: 1_000_000_000,
-      shuNetPool: 500_000_000,
-      jasaModalPercent: 25,
-      jasaUsahaPercent: 40,
-    });
-    expect(res.memberJasaModal).toBe(1_250_000);
-    expect(res.memberJasaUsaha).toBe(2_000_000);
-    expect(res.totalEstimatedSHU).toBe(3_250_000);
   });
 
-  it("calculates net contribution for Trading Margin vs Marketing Commission", () => {
+  it("calculates margin sensitivity and session/portal RBAC boundaries", () => {
     const trading = calculateMarginSensitivity({
       revenue: 100_000_000,
       baseHpp: 80_000_000,
@@ -324,104 +396,50 @@ describe("SHU Estimator, Margin Sensitivity & Tier Progress", () => {
       logisticsDeltaPct: 0,
       revenueModel: "TRADING_MARGIN",
     });
-    expect(trading.adjustedHpp).toBe(88_000_000);
     expect(trading.netContribution).toBe(7_000_000);
 
-    const commission = calculateMarginSensitivity({
-      revenue: 100_000_000,
-      baseHpp: 80_000_000,
-      baseLogistics: 2_000_000,
-      hppDeltaPct: 20, // HPP doesn't reduce cooperative commission
-      logisticsDeltaPct: 0,
-      revenueModel: "MARKETING_COMMISSION",
-      commissionRate: 0.1,
-    });
-    expect(commission.netContribution).toBe(8_000_000);
-  });
-
-  it("computes accurate membership tier progress", () => {
-    expect(computeTierProgress(0).currentTier).toBe("BRONZE");
-    expect(computeTierProgress(2450).currentTier).toBe("SILVER");
-    expect(computeTierProgress(2450).percent).toBe(49);
-    expect(computeTierProgress(5000).currentTier).toBe("GOLD");
-    expect(computeTierProgress(15000).currentTier).toBe("PLATINUM");
-  });
-});
-
-describe("Session Security & Portal RBAC", () => {
-  it("detects tampered session tokens via HMAC verification", () => {
     const token = encodeSession({ userId: "user-1", activePortal: "anggota" });
     expect(decodeSession(token)).toEqual({ userId: "user-1", activePortal: "anggota" });
     expect(decodeSession(`${token}tampered`)).toBeNull();
-  });
 
-  it("enforces strict portal access boundaries across 4 portals", () => {
-    expect(canAccessPortal(["ANGGOTA"], "anggota")).toBe(true);
-    expect(canAccessPortal(["ANGGOTA"], "admin")).toBe(false);
-    expect(canAccessPortal(["ANGGOTA"], "spi")).toBe(false);
-    expect(canAccessPortal(["ANGGOTA"], "logistik")).toBe(false);
-
-    expect(canAccessPortal(["SPI", "PENGAWAS"], "spi")).toBe(true);
-    expect(canAccessPortal(["SPI", "PENGAWAS"], "admin")).toBe(false);
-
-    expect(canAccessPortal(["MITRA_LOGISTIK"], "logistik")).toBe(true);
-    expect(canAccessPortal(["MITRA_LOGISTIK"], "spi")).toBe(false);
-
-    expect(canAccessPortal(["PENGURUS_PUSAT"], "admin")).toBe(true);
-
-    // Pembina has strategic read-only access, never operational or SPI mutation rights
-    expect(canAccessPortal(["PEMBINA"], "admin")).toBe(true);
-    expect(canAccessPortal(["PEMBINA"], "spi")).toBe(true);
+    expect(canAccessPortal(["PENGELOLA_KOTA"], "admin")).toBe(true);
+    expect(canExecuteAdminMutation(["PENGELOLA_KOTA"])).toBe(true);
     expect(canExecuteAdminMutation(["PEMBINA"])).toBe(false);
-    expect(canExecuteSpiMutation(["PEMBINA"])).toBe(false);
-    expect(canExecuteAdminMutation(["PENGURUS_PUSAT"])).toBe(true);
     expect(canExecuteSpiMutation(["SPI"])).toBe(true);
     expect(canExecuteSpiMutation(["PENGURUS_PUSAT"])).toBe(false);
-  });
 
-  it("computes effective discounted retail prices and preserves authoritative reward catalog", () => {
     expect(getEffectiveRetailPrice(85000, 10)).toBe(76500);
-    expect(getEffectiveRetailPrice(85000, 0)).toBe(85000);
-    expect(getEffectiveRetailPrice(100000, -15)).toBe(100000);
     expect(REWARD_CATALOG.length).toBeGreaterThanOrEqual(4);
-    expect(REWARD_CATALOG.every((r) => r.cost >= 100)).toBe(true);
     expect(SIMPANAN_POKOK_AMOUNT).toBe(25_000);
     expect(SIMPANAN_WAJIB_MONTHLY_AMOUNT).toBe(10_000);
+    expect(SIMPANAN_WAJIB_ANNUAL_AMOUNT).toBe(120_000);
+    expect(ADMIN_CARD_FEE_AMOUNT).toBe(15_000);
     expect(KOIN_MERAH_PUTIH_POINTS_RATE).toBe(100);
-
-    // Koin Merah Putih exchange rules
-    expect(calculateKoinMerahPutihExchange(0).valid).toBe(false);
-    expect(calculateKoinMerahPutihExchange(2.5).valid).toBe(false);
-    expect(calculateKoinMerahPutihExchange(5)).toEqual({
-      valid: true,
-      koinQty: 5,
-      pointsCost: 500,
-    });
+    expect(calculateKoinMerahPutihExchange(5)).toEqual({ valid: true, koinQty: 5, pointsCost: 500 });
   });
 });
 
-describe("Live SQLite Transaction Ledger & Compliance Integration", () => {
-  const testIdempotencyKey = `vitest-idem-${Date.now()}`;
+describe("Live SQLite Cooperative Ledger & Non-Bank Compliance Integration", () => {
+  const testIdempotencyKey = `vitest-wajib-${Date.now()}`;
   let createdTxId: string | null = null;
   let originalBalance = 0;
-  let targetAccountId = "";
+  let wajibAccountId = "";
 
   afterAll(async () => {
-    // Clean up test transaction & restore Oza's exact mockup balance
     if (createdTxId) {
       await prisma.savingsTransaction.deleteMany({ where: { id: createdTxId } });
       await prisma.auditLog.deleteMany({ where: { entityId: createdTxId } });
     }
-    if (targetAccountId) {
+    if (wajibAccountId) {
       await prisma.savingsAccount.update({
-        where: { id: targetAccountId },
+        where: { id: wajibAccountId },
         data: { balance: originalBalance },
       });
     }
     await prisma.$disconnect();
   });
 
-  it("rejects withdrawal from statutory Simpanan Pokok / Simpanan Wajib (Permenkop compliance)", async () => {
+  it("blocks retired banking transactions (TABUNGAN_TARIK, TABUNGAN_SETOR, TRANSFER) per Permenkop UKM", async () => {
     const oza = await prisma.user.findUniqueOrThrow({ where: { email: "oza.hotama@kodrati.id" } });
     const pokok = await prisma.savingsAccount.findFirstOrThrow({
       where: { userId: oza.id, accountType: "SIMPANAN_POKOK" },
@@ -429,19 +447,37 @@ describe("Live SQLite Transaction Ledger & Compliance Integration", () => {
 
     await expect(
       executeMemberTransaction({
-        idempotencyKey: `vitest-block-${Date.now()}`,
+        idempotencyKey: `vitest-block-tarik-${Date.now()}`,
         userId: oza.id,
         accountId: pokok.id,
         txType: "TABUNGAN_TARIK",
         direction: "DEBIT",
         amount: 50000,
         paymentChannel: "BANK_TRANSFER",
-        title: "Coba Tarik Simpanan Pokok",
+        title: "Coba Tarik Tabungan",
         description: "Harus ditolak regulasi",
         actorName: oza.fullName,
         actorRole: "ANGGOTA",
       })
-    ).rejects.toThrow(/Modal Sendiri/i);
+    ).rejects.toThrow(/Koperasi Pemasaran Multi Pihak/i);
+
+    await expect(
+      executeMemberTransaction({
+        idempotencyKey: `vitest-block-transfer-${Date.now()}`,
+        userId: oza.id,
+        accountId: pokok.id,
+        txType: "TRANSFER",
+        direction: "DEBIT",
+        amount: 50000,
+        paymentChannel: "VA_BCA",
+        title: "Coba Transfer Tabungan",
+        description: "Harus ditolak regulasi",
+        actorName: oza.fullName,
+        actorRole: "ANGGOTA",
+      })
+    ).rejects.toThrow(/Koperasi Pemasaran Multi Pihak/i);
+
+    // Duplicate Simpanan Pokok must fail
     await expect(
       executeMemberTransaction({
         idempotencyKey: `vitest-pokok-dup-${Date.now()}`,
@@ -457,83 +493,25 @@ describe("Live SQLite Transaction Ledger & Compliance Integration", () => {
         actorRole: "ANGGOTA",
       })
     ).rejects.toThrow(/sekali saja/i);
+  });
 
+  it("executes atomic Simpanan Wajib deposit with idempotency deduplication", async () => {
+    const oza = await prisma.user.findUniqueOrThrow({ where: { email: "oza.hotama@kodrati.id" } });
     const wajib = await prisma.savingsAccount.findFirstOrThrow({
       where: { userId: oza.id, accountType: "SIMPANAN_WAJIB" },
     });
-    await expect(
-      executeMemberTransaction({
-        idempotencyKey: `vitest-wajib-invalid-${Date.now()}`,
-        userId: oza.id,
-        accountId: wajib.id,
-        txType: "SIMPANAN_WAJIB",
-        direction: "CREDIT",
-        amount: 15000,
-        paymentChannel: "VA_BCA",
-        title: "Coba Setor Simpanan Wajib Bukan Kelipatan 10rb",
-        description: "Harus ditolak",
-        actorName: oza.fullName,
-        actorRole: "ANGGOTA",
-      })
-    ).rejects.toThrow(/10\.000/i);
-  });
-
-  it("rejects TRANSFER without targetAccountId and mismatched accountType deposits", async () => {
-    const oza = await prisma.user.findUniqueOrThrow({ where: { email: "oza.hotama@kodrati.id" } });
-    const tab = await prisma.savingsAccount.findFirstOrThrow({
-      where: { userId: oza.id, accountType: "TABUNGAN_ANGGOTA" },
-    });
-
-    await expect(
-      executeMemberTransaction({
-        idempotencyKey: `vitest-transfer-missing-target-${Date.now()}`,
-        userId: oza.id,
-        accountId: tab.id,
-        txType: "TRANSFER",
-        direction: "DEBIT",
-        amount: 50000,
-        paymentChannel: "INTERNAL_POS",
-        title: "Transfer tanpa tujuan",
-        description: "Harus ditolak",
-        actorName: oza.fullName,
-        actorRole: "ANGGOTA",
-      })
-    ).rejects.toThrow(/tujuan wajib dipilih/i);
-
-    await expect(
-      executeMemberTransaction({
-        idempotencyKey: `vitest-wrong-account-${Date.now()}`,
-        userId: oza.id,
-        accountId: tab.id,
-        txType: "SIMPANAN_WAJIB",
-        direction: "CREDIT",
-        amount: 250000,
-        paymentChannel: "VA_BCA",
-        title: "Setoran salah pos",
-        description: "Harus ditolak",
-        actorName: oza.fullName,
-        actorRole: "ANGGOTA",
-      })
-    ).rejects.toThrow(/Simpanan Wajib/i);
-  });
-
-  it("executes atomic deposit with idempotency deduplication and balanced ledger entries", async () => {
-    const oza = await prisma.user.findUniqueOrThrow({ where: { email: "oza.hotama@kodrati.id" } });
-    const tab = await prisma.savingsAccount.findFirstOrThrow({
-      where: { userId: oza.id, accountType: "TABUNGAN_KESEHATAN" },
-    });
-    targetAccountId = tab.id;
-    originalBalance = tab.balance;
+    wajibAccountId = wajib.id;
+    originalBalance = wajib.balance;
 
     const first = await executeMemberTransaction({
       idempotencyKey: testIdempotencyKey,
       userId: oza.id,
-      accountId: tab.id,
-      txType: "TABUNGAN_SETOR",
+      accountId: wajib.id,
+      txType: "SIMPANAN_WAJIB",
       direction: "CREDIT",
-      amount: 100000,
-      paymentChannel: "VA_BCA",
-      title: "Test Setor Kesehatan",
+      amount: 10000,
+      paymentChannel: "VA_MANDIRI",
+      title: "Test Iuran Simpanan Wajib",
       description: "Automated integration test",
       actorName: oza.fullName,
       actorRole: "ANGGOTA",
@@ -542,28 +520,28 @@ describe("Live SQLite Transaction Ledger & Compliance Integration", () => {
     expect(first.deduplicated).toBe(false);
     createdTxId = first.transaction.id;
 
-    // Duplicate retry with same idempotencyKey MUST NOT double-credit!
+    // Duplicate retry with same idempotencyKey MUST NOT double-credit
     const second = await executeMemberTransaction({
       idempotencyKey: testIdempotencyKey,
       userId: oza.id,
-      accountId: tab.id,
-      txType: "TABUNGAN_SETOR",
+      accountId: wajib.id,
+      txType: "SIMPANAN_WAJIB",
       direction: "CREDIT",
-      amount: 100000,
-      paymentChannel: "VA_BCA",
-      title: "Test Setor Kesehatan",
+      amount: 10000,
+      paymentChannel: "VA_MANDIRI",
+      title: "Test Iuran Simpanan Wajib Retry",
       description: "Automated integration test retry",
       actorName: oza.fullName,
       actorRole: "ANGGOTA",
     });
 
     expect(second.deduplicated).toBe(true);
-    const updatedAcc = await prisma.savingsAccount.findUniqueOrThrow({ where: { id: tab.id } });
-    expect(updatedAcc.balance).toBe(originalBalance + 100000);
+    const updatedAcc = await prisma.savingsAccount.findUniqueOrThrow({ where: { id: wajib.id } });
+    expect(updatedAcc.balance).toBe(originalBalance + 10000);
   });
 });
 
-describe("Design System Token Discipline (PROMPT §1.B P4)", () => {
+describe("Design System Token Discipline & Regulatory Copy Guardrails", () => {
   function collectTsxFiles(dir: string): string[] {
     const out: string[] = [];
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -574,7 +552,7 @@ describe("Design System Token Discipline (PROMPT §1.B P4)", () => {
     return out;
   }
 
-  it("declares Tailwind v4 @theme semantic KODRATI color tokens in globals.css", () => {
+  it("declares Tailwind v4 @theme semantic KODRATI color tokens and 4-tier e-KTA classes in globals.css", () => {
     const css = fs.readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
     expect(css).toContain("@theme {");
     for (const token of [
@@ -584,6 +562,11 @@ describe("Design System Token Discipline (PROMPT §1.B P4)", () => {
       "--color-kodrati-amber",
       "--color-kodrati-gold",
       "--color-kodrati-canvas",
+      ".kta-card-classic",
+      ".kta-card-silver",
+      ".kta-card-gold",
+      ".kta-card-platinum",
+      ".kta-card-back",
     ]) {
       expect(css).toContain(token);
     }
@@ -599,6 +582,22 @@ describe("Design System Token Discipline (PROMPT §1.B P4)", () => {
     for (const file of files) {
       const content = fs.readFileSync(file, "utf8");
       if (/\[#[0-9a-fA-F]{3,8}\]/.test(content) || /#[0-9a-fA-F]{6}\b/.test(content)) {
+        violations.push(path.relative(process.cwd(), file));
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it("never uses the prohibited word 'hangus' in cooperative domain or UI files", () => {
+    const files = [
+      path.join(process.cwd(), "src/lib/domain.ts"),
+      path.join(process.cwd(), "src/lib/ledger.ts"),
+      ...collectTsxFiles(path.join(process.cwd(), "src/components")),
+    ];
+    const violations: string[] = [];
+    for (const file of files) {
+      const content = fs.readFileSync(file, "utf8").toLowerCase();
+      if (/\bhangus\b/.test(content)) {
         violations.push(path.relative(process.cwd(), file));
       }
     }

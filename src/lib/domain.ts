@@ -14,20 +14,20 @@ export const STAKEHOLDER_GROUPS = {
   DISTRIBUTOR_JASA: {
     code: "C",
     label: "Kelompok C — Distributor & Jasa",
-    shortLabel: "Kelompok Logistik",
-    description: "Pelaku distribusi, logistik, transportasi, dan pergudangan.",
+    shortLabel: "Kelompok Jasa & Logistik",
+    description: "Pelaku distribusi, logistik, transportasi, travel, EO, bimbel, dan jasa anggota.",
   },
   PENGOLAH_UMKM: {
     code: "D",
     label: "Kelompok D — Pengolah & UMKM",
     shortLabel: "Kelompok UMKM",
-    description: "Pengolah hasil, pengemasan, dan pengembangan produk turunan.",
+    description: "Pengolah hasil, pengemasan, dan pengembangan produk turunan UMKM.",
   },
   PENGEMBANGAN_USAHA: {
     code: "E",
     label: "Kelompok E — Pengembangan Usaha",
     shortLabel: "Pengembangan Usaha",
-    description: "Individu aktif dalam proyek dan kemitraan usaha produktif.",
+    description: "Individu aktif dalam proyek bersama dan kemitraan usaha produktif.",
   },
 } as const;
 
@@ -39,65 +39,72 @@ export const DIRECTORATES = [
     code: "DIR-01",
     name: "Direktorat Keanggotaan, SDM & Layanan",
     head: "Rita Nopita",
-    mandate: "Verifikasi KYC anggota, klasifikasi 5 kelompok pihak, e-KTA, dan pusat bantuan.",
+    mandate: "Verifikasi KYC anggota, klasifikasi 5 kelompok pihak, e-KTA 4 tier, dan pusat bantuan.",
   },
   {
     key: "KERJASAMA_RISIKO_LEGAL",
     code: "DIR-02",
     name: "Direktorat Kerjasama, Risiko & Legal",
     head: "Indra Patra",
-    mandate: "Kontrak pemasok/pembeli, deklarasi konflik kepentingan, OSS/NIB/KBLI, dan manajemen 6 risiko.",
+    mandate: "Kontrak mitra/KSP berizin, izin jasa PPIU/BPW/EO, deklarasi COI, dan manajemen 6 risiko.",
   },
   {
     key: "KEUANGAN_OPERASI",
     code: "DIR-03",
     name: "Direktorat Keuangan & Operasi",
     head: "Jermia Eka Leksana",
-    mandate: "Pembukuan, pemisahan 3 instrumen modal, invoicing, aging piutang, rekonsiliasi kas, dan SHU.",
+    mandate: "Pembukuan konsolidasi 3 tingkat, pemisahan 3 instrumen modal, penempatan jaminan, dan usulan SHU.",
   },
   {
     key: "USAHA_PUSAT_LABA",
     code: "DIR-04",
     name: "Direktorat Usaha / Pusat Laba",
     head: "Julisa Syari Natanegara",
-    mandate: "Agregasi komoditas, katalog B2B/B2C, pengadaan, QC penerimaan, margin perdagangan vs komisi.",
+    mandate: "Kurasi berjenjang Toko Kota → Provinsi → Nasional, skema Titip Jual vs Beli Putus, dan jasa anggota.",
   },
   {
     key: "TEKNOLOGI_PRODUK",
     code: "DIR-05",
     name: "Direktorat Teknologi & Produk",
     head: "Edwan Iskandar",
-    mandate: "Pengaturan platform, integrasi payment/logistik, keamanan, kepatuhan UU PDP, dan audit sistem.",
+    mandate: "Platform digital bersama, QR non-PII, integrasi pembayaran berizin, dan kepatuhan UU PDP.",
   },
   {
     key: "MARKETING",
     code: "DIR-06",
     name: "Direktorat Marketing",
     head: "Teuku Mirza Muharsyah",
-    mandate: "Promo produk lokal, kampanye Marketplace UMKM, banner, notifikasi, dan komunikasi anggota.",
+    mandate: "Promosi produk UMKM anggota, katalog nasional, kemitraan B2B, dan komunikasi anggota.",
   },
   {
     key: "INVESTASI_USAHA",
     code: "DIR-07",
     name: "Direktorat Investasi & Pengembangan Usaha",
     head: "Muhamad Aditya",
-    mandate: "Kurasi & studi kelayakan proyek Crowdfunding / Modal Penyertaan, dan kemitraan strategis.",
+    mandate: "Kurasi proyek Modal Penyertaan (PP 33/1998), studi kelayakan, dan pengembangan unit usaha.",
   },
   {
     key: "PENDIDIKAN",
     code: "DIR-08",
     name: "Direktorat Pendidikan",
     head: "Achmad Rivai",
-    mandate: "Program & Kegiatan, pelatihan UMKM, literasi perkoperasian, absensi, dan sertifikat digital.",
+    mandate: "Pelatihan kurasi UMKM, literasi perkoperasian, agenda RAT, dan sertifikasi digital anggota.",
   },
 ] as const;
 
 export const ORGANIZATION_LEADERSHIP = {
   legalName: "Koperasi Pemasaran Multi Pihak Digital Rakyat Indonesia Kodrati",
   shortName: "KOPERASI KODRATI",
-  legalBasis: "Permenkop UKM No. 8 Tahun 2021 & No. 8 Tahun 2023 • PP No. 33/1998 • Permendag No. 19/2026 • UU PDP No. 27/2022",
-  address: "Jl. Sultan Agung No. 9, RT.1/RW.1, Guntur, Kecamatan Setiabudi, Kota Jakarta Selatan, DKI Jakarta 12980",
-  pembina: [{ name: "Muhammad Nazaruddin", role: "Pembina / Penasihat (Akses Baca Strategis, Non-Operasional)" }],
+  legalBasis:
+    "UU No. 25/1992 • Permenkop UKM No. 8/2021 & No. 8/2023 • PP No. 33/1998 • Permendag No. 19/2026 • UU PDP No. 27/2022",
+  address:
+    "Jl. Sultan Agung No. 9, RT.1/RW.1, Guntur, Kecamatan Setiabudi, Kota Jakarta Selatan, DKI Jakarta 12980",
+  pembina: [
+    {
+      name: "Muhammad Nazaruddin",
+      role: "Mitra Pembina / Penasihat (Pembinaan & Sosialisasi — Non-Kendali Rekening/Aset)",
+    },
+  ],
   pengawas: [
     { name: "S. Suparmaji", role: "Ketua Pengawas Independen" },
     { name: "Tri Firdaus Akbarsyah", role: "Anggota Pengawas Independen" },
@@ -113,9 +120,880 @@ export const ORGANIZATION_LEADERSHIP = {
   ],
 } as const;
 
+// ============================================================================
+// IURAN, SIMPANAN & KEPATUHAN KOPERASI PEMASARAN (NON-BANK / NON-KSP)
+// ============================================================================
+
 export const SIMPANAN_POKOK_AMOUNT = 25_000;
 export const SIMPANAN_WAJIB_MONTHLY_AMOUNT = 10_000;
-export const KOIN_MERAH_PUTIH_POINTS_RATE = 100; // 100 Poin = 1 Koin Merah Putih (KMP)
+export const SIMPANAN_WAJIB_ANNUAL_AMOUNT = 120_000;
+export const ADMIN_CARD_FEE_AMOUNT = 15_000; // Usulan administrasi & kartu (perlu diputuskan rapat pendiri)
+export const FIRST_MONTH_TOTAL_ESTIMATE =
+  SIMPANAN_POKOK_AMOUNT + SIMPANAN_WAJIB_MONTHLY_AMOUNT + ADMIN_CARD_FEE_AMOUNT; // Rp 50.000
+export const FIRST_YEAR_OWNED_SAVINGS = SIMPANAN_POKOK_AMOUNT + SIMPANAN_WAJIB_ANNUAL_AMOUNT; // Rp 145.000
+export const FIRST_YEAR_TOTAL_OUTFLOW = FIRST_YEAR_OWNED_SAVINGS + ADMIN_CARD_FEE_AMOUNT; // Rp 160.000
+
+export const STORE_EVALUATION_NOTE =
+  "Bila toko lebih banyak melayani belanja anggota daripada memasarkan produknya, jenis koperasi perlu ditinjau ulang.";
+
+export const AD_ART_DRAFT_NOTE =
+  "Ini draf bahan pembahasan. Redaksi akhir ditentukan bersama Notaris.";
+
+export const SERVICE_DISCLAIMER_TEXT =
+  "Koperasi memasarkan dan mencatat. Anggota tetap menjadi penyelenggara dan bertanggung jawab atas jasanya. Komisi masuk pendapatan koperasi dan kembali ke anggota sebagai bagian dari SHU.";
+
+// ============================================================================
+// 4 TIER ANGGOTA (CLASSIC, SILVER, GOLD, PLATINUM) — BUKAN PINJAMAN INTERNAL
+// ============================================================================
+
+export type MemberTierCode = "CLASSIC" | "SILVER" | "GOLD" | "PLATINUM";
+
+export interface MemberTierSpec {
+  code: MemberTierCode;
+  order: 1 | 2 | 3 | 4;
+  name: string;
+  shortName: string;
+  requirement: string;
+  proposedCeiling: number;
+  collateralAmount: number;
+  coverageRatio: number; // % of ceiling covered by penempatan jaminan (2% Gold, 5% Platinum)
+  note: string;
+  cardStyle: "putih-bingkai-merah" | "perak" | "emas" | "hitam-emas";
+  decisionStatus: string;
+  riskWarning: string | null;
+}
+
+export const MEMBER_TIERS: Record<MemberTierCode, MemberTierSpec> = {
+  CLASSIC: {
+    code: "CLASSIC",
+    order: 1,
+    name: "Tier 1 Classic",
+    shortName: "Classic",
+    requirement: "Simpanan Pokok Rp25.000 dan Simpanan Wajib rutin Rp10.000/bulan",
+    proposedCeiling: 10_000_000,
+    collateralAmount: 0,
+    coverageRatio: 0,
+    note: "Verifikasi kelayakan oleh mitra atau KSP berizin",
+    cardStyle: "putih-bingkai-merah",
+    decisionStatus: "Menunggu keputusan rapat",
+    riskWarning: null,
+  },
+  SILVER: {
+    code: "SILVER",
+    order: 2,
+    name: "Tier 2 Silver",
+    shortName: "Silver",
+    requirement: "Simpanan Wajib 12 bulan di muka (Rp120.000)",
+    proposedCeiling: 25_000_000,
+    collateralAmount: 0,
+    coverageRatio: 0,
+    note: "Verifikasi kelayakan oleh mitra atau KSP berizin",
+    cardStyle: "perak",
+    decisionStatus: "Menunggu keputusan rapat",
+    riskWarning: null,
+  },
+  GOLD: {
+    code: "GOLD",
+    order: 3,
+    name: "Tier 3 Gold",
+    shortName: "Gold",
+    requirement: "Penempatan jaminan Rp1.000.000",
+    proposedCeiling: 50_000_000,
+    collateralAmount: 1_000_000,
+    coverageRatio: 2,
+    note: "Penempatan jaminan dikunci sampai pembiayaan mitra lunas",
+    cardStyle: "emas",
+    decisionStatus: "Menunggu keputusan rapat",
+    riskWarning:
+      "Peringatan risiko: Penempatan jaminan Rp1.000.000 hanya menutup 2% dari batas atas plafon Rp50.000.000. Penilaian kelayakan sepenuhnya dilakukan mitra atau KSP berizin.",
+  },
+  PLATINUM: {
+    code: "PLATINUM",
+    order: 4,
+    name: "Tier 4 Platinum",
+    shortName: "Platinum",
+    requirement: "Penempatan jaminan Rp5.000.000",
+    proposedCeiling: 100_000_000,
+    collateralAmount: 5_000_000,
+    coverageRatio: 5,
+    note: "Penempatan jaminan dikunci sampai pembiayaan mitra lunas",
+    cardStyle: "hitam-emas",
+    decisionStatus: "Menunggu keputusan rapat",
+    riskWarning:
+      "Peringatan risiko: Penempatan jaminan Rp5.000.000 hanya menutup 5% dari batas atas plafon Rp100.000.000. Penilaian kelayakan sepenuhnya dilakukan mitra atau KSP berizin.",
+  },
+};
+
+export const MEMBER_TIER_LIST: MemberTierSpec[] = [
+  MEMBER_TIERS.CLASSIC,
+  MEMBER_TIERS.SILVER,
+  MEMBER_TIERS.GOLD,
+  MEMBER_TIERS.PLATINUM,
+];
+
+export function getMemberTier(tierCode?: string | null): MemberTierSpec {
+  const normalized = (tierCode || "CLASSIC").toUpperCase() as MemberTierCode;
+  return MEMBER_TIERS[normalized] ?? MEMBER_TIERS.CLASSIC;
+}
+
+export function computeCollateralCoverageRatio(collateralAmount: number, proposedCeiling: number): number {
+  if (proposedCeiling <= 0 || collateralAmount <= 0) return 0;
+  return Number(((collateralAmount / proposedCeiling) * 100).toFixed(2));
+}
+
+// ============================================================================
+// TUNGGAKAN 6 BULAN & FORCE MAJEURE (PERLINDUNGAN SIMPANAN UU 25/1992)
+// ============================================================================
+
+export type ArrearsEvaluationStatus = "AKTIF" | "PERINGATAN" | "AKTIF_KERINGANAN" | "PASIF";
+
+export interface ArrearsEvaluationResult {
+  months: number;
+  hasVerifiedForceMajeure: boolean;
+  status: ArrearsEvaluationStatus;
+  statusLabel: string;
+  stageLabel: string;
+  stepIndex: number; // 0..4
+  forfeitedRights: string[];
+  protectedSavingsAmount: number;
+  savingsProtectionNote: string;
+  canReactivate: boolean;
+  canSubmitObjection: boolean;
+}
+
+export function evaluateArrearsStatus(
+  months: number,
+  hasVerifiedForceMajeure: boolean,
+  totalSimpananMilikAnggota: number
+): ArrearsEvaluationResult {
+  const safeMonths = Math.max(0, Math.min(24, Math.floor(months)));
+  const protectedSavings = Math.max(0, Math.round(totalSimpananMilikAnggota));
+  const protectionNote =
+    "Simpanan Pokok dan Simpanan Wajib yang sudah disetor tetap milik anggota (modal sendiri, bukan biaya) dan dikembalikan sesuai ART setelah kewajiban anggota diselesaikan.";
+
+  if (safeMonths === 0) {
+    return {
+      months: 0,
+      hasVerifiedForceMajeure,
+      status: "AKTIF",
+      statusLabel: "Aktif",
+      stageLabel: "Lancar — seluruh kewajiban Simpanan Wajib terpenuhi",
+      stepIndex: 0,
+      forfeitedRights: [],
+      protectedSavingsAmount: protectedSavings,
+      savingsProtectionNote: protectionNote,
+      canReactivate: true,
+      canSubmitObjection: false,
+    };
+  }
+
+  if (safeMonths <= 2) {
+    return {
+      months: safeMonths,
+      hasVerifiedForceMajeure,
+      status: "AKTIF",
+      statusLabel: "Aktif (Pengingat)",
+      stageLabel: "Bulan 1–2: Pengingat lewat aplikasi",
+      stepIndex: 1,
+      forfeitedRights: [],
+      protectedSavingsAmount: protectedSavings,
+      savingsProtectionNote: protectionNote,
+      canReactivate: true,
+      canSubmitObjection: false,
+    };
+  }
+
+  if (safeMonths <= 5) {
+    return {
+      months: safeMonths,
+      hasVerifiedForceMajeure,
+      status: "PERINGATAN",
+      statusLabel: "Peringatan",
+      stageLabel: "Bulan 3–5: Surat dan tawaran cicilan",
+      stepIndex: 2,
+      forfeitedRights: [],
+      protectedSavingsAmount: protectedSavings,
+      savingsProtectionNote: protectionNote,
+      canReactivate: true,
+      canSubmitObjection: false,
+    };
+  }
+
+  if (hasVerifiedForceMajeure) {
+    return {
+      months: safeMonths,
+      hasVerifiedForceMajeure: true,
+      status: "AKTIF_KERINGANAN",
+      statusLabel: "Aktif — Keringanan Force Majeure",
+      stageLabel:
+        "Bulan 6: Bukti force majeure diterima — bebas sanksi, status tetap aktif selama masa keringanan",
+      stepIndex: 3,
+      forfeitedRights: [],
+      protectedSavingsAmount: protectedSavings,
+      savingsProtectionNote: protectionNote,
+      canReactivate: true,
+      canSubmitObjection: false,
+    };
+  }
+
+  return {
+    months: safeMonths,
+    hasVerifiedForceMajeure: false,
+    status: "PASIF",
+    statusLabel: "Pasif",
+    stageLabel:
+      "Bulan 6 tanpa bukti force majeure tertulis — status menjadi Pasif (dapat ditingkatkan ke Diberhentikan sesuai ART)",
+    stepIndex: 4,
+    forfeitedRights: [
+      "SHU tahun berjalan",
+      "Hak suara di Rapat Anggota",
+      "Akses tier, promo, dan diskon",
+      "Biaya administrasi Rp15.000",
+    ],
+    protectedSavingsAmount: protectedSavings,
+    savingsProtectionNote: protectionNote,
+    canReactivate: true,
+    canSubmitObjection: true,
+  };
+}
+
+export const FORCE_MAJEURE_CATEGORIES = [
+  {
+    key: "BENCANA_ALAM",
+    label: "Bencana Alam",
+    exampleEvidence: "Surat keterangan kelurahan/BPBD atau dokumentasi terdampak bencana",
+    proposedRelief: "JADWAL_ULANG",
+    reliefLabel: "Penjadwalan ulang Simpanan Wajib hingga pemulihan",
+  },
+  {
+    key: "SAKIT_BERAT",
+    label: "Sakit Berat / Rawat Inap",
+    exampleEvidence: "Surat keterangan dokter atau resume rawat inap rumah sakit",
+    proposedRelief: "PENUNDAAN_PULIH",
+    reliefLabel: "Penundaan kewajiban sampai anggota pulih tanpa sanksi",
+  },
+  {
+    key: "PHK_MASSAL",
+    label: "PHK Massal / Kehilangan Penghasilan Utama",
+    exampleEvidence: "Surat pemberhentian kerja (PHK) atau surat keterangan usaha terdampak",
+    proposedRelief: "CICILAN_RINGAN",
+    reliefLabel: "Skema cicilan ringan bertahap disepakati dengan Pengelola Kota",
+  },
+  {
+    key: "KAHAR_LAIN",
+    label: "Keadaan Kahar Lainnya",
+    exampleEvidence: "Dokumen tertulis resmi pendukung kondisi kahar yang relevan",
+    proposedRelief: "KEPUTUSAN_PENGURUS",
+    reliefLabel: "Keputusan keringanan tertulis oleh Pengurus dan dicatat untuk audit Pengawas",
+  },
+] as const;
+
+// ============================================================================
+// SHU: PORSI CONTOH & BASELINE ILUSTRASI (SLIDE 29, 30 & 46)
+// ============================================================================
+
+export const SHU_ALLOCATION_EXAMPLE = [
+  { key: "JASA_USAHA", label: "Jasa Usaha Anggota", percent: 40, note: "Dibagi sesuai nilai transaksi belanja, pasokan UMKM, dan jasa anggota" },
+  { key: "JASA_MODAL", label: "Jasa Modal Anggota", percent: 25, note: "Dibagi sesuai porsi Simpanan Pokok & Simpanan Wajib anggota" },
+  { key: "CADANGAN", label: "Dana Cadangan Koperasi", percent: 20, note: "Memperkuat modal kerja & ketahanan koperasi (tidak dibagikan)" },
+  { key: "PENDIDIKAN", label: "Dana Pendidikan", percent: 5, note: "Pelatihan UMKM, kurasi mutu, dan literasi anggota" },
+  { key: "PENGURUS", label: "Dana Pengurus & Pengawas", percent: 5, note: "Insentif kinerja sesuai keputusan Rapat Anggota Tahunan" },
+  { key: "SOSIAL", label: "Dana Sosial", percent: 5, note: "Bantuan kemasyarakatan & solidaritas anggota terdampak kahar" },
+] as const;
+
+export const SHU_BASELINE_EXAMPLE = {
+  shuNetPool: 100_000_000,
+  totalMembers: 500,
+  totalKoperasiTransactionVolume: 1_200_000_000,
+  totalKoperasiModalSendiri: 72_500_000,
+  defaultMemberTransactionVolume: 6_000_000,
+  defaultMemberModalSendiri: 145_000,
+  disclaimer: "Angka contoh, porsi ditetapkan RAT",
+} as const;
+
+export interface SHUEstimateInput {
+  memberModalSendiri: number;
+  totalKoperasiModalSendiri: number;
+  memberTransactionVolume: number;
+  totalKoperasiTransactionVolume: number;
+  shuNetPool: number;
+  jasaModalPercent?: number; // default 25% of SHU pool
+  jasaUsahaPercent?: number; // default 40% of SHU pool
+}
+
+export function calculateSHUEstimate(input: SHUEstimateInput) {
+  const jasaModalPct = input.jasaModalPercent ?? 25;
+  const jasaUsahaPct = input.jasaUsahaPercent ?? 40;
+  const safeTotalModal = Math.max(input.totalKoperasiModalSendiri, 1);
+  const safeTotalVolume = Math.max(input.totalKoperasiTransactionVolume, 1);
+
+  const poolJasaModal = Math.round((input.shuNetPool * jasaModalPct) / 100);
+  const poolJasaUsaha = Math.round((input.shuNetPool * jasaUsahaPct) / 100);
+
+  const memberJasaModal = Math.round(
+    (Math.max(0, input.memberModalSendiri) / safeTotalModal) * poolJasaModal
+  );
+  const memberJasaUsaha = Math.round(
+    (Math.max(0, input.memberTransactionVolume) / safeTotalVolume) * poolJasaUsaha
+  );
+
+  return {
+    poolJasaModal,
+    poolJasaUsaha,
+    memberJasaModal,
+    memberJasaUsaha,
+    totalEstimatedSHU: memberJasaModal + memberJasaUsaha,
+  };
+}
+
+// ============================================================================
+// TUPOKSI WILAYAH 3 TINGKAT, RACI, SKEMA KERJA SAMA & TATA KELOLA (SLIDE 21-25)
+// ============================================================================
+
+export const REGIONAL_TUPOKSI = [
+  {
+    level: "NASIONAL",
+    unitTitle: "Kantor Pusat / Pengelola Nasional",
+    storeTitle: "Toko Nasional KODRATI",
+    partnerLiaison: "DPP (Pembinaan Non-Kendali)",
+    tugasPokok: "Menetapkan standar nasional, kontrak pembeli besar B2B, konsolidasi pembukuan, dan usulan SHU untuk RAT.",
+    fungsi: [
+      "Mengelola katalog digital Toko Nasional & kemitraan nasional",
+      "Menetapkan aturan kurasi mutu, harga kontrak besar, dan integrasi mitra berizin",
+      "Mengkonsolidasikan laporan keuangan Provinsi & Kota menjadi laporan RAT",
+    ],
+    tokoDanJasa: "Produk unggulan berkapasitas nasional & jasa skala nasional (termasuk kurasi mitra Umroh PPIU berizin).",
+    ritmePelaporan: "Konsolidasi bulanan, evaluasi kuartalan, pertanggungjawaban tahunan di RAT.",
+    indikatorUkuran: "Pertumbuhan omzet nasional, kepatuhan izin, ketepatan rekonsiliasi & transparansi SHU.",
+  },
+  {
+    level: "PROVINSI",
+    unitTitle: "Koordinator Wilayah / Pengelola Provinsi",
+    storeTitle: "Toko Provinsi",
+    partnerLiaison: "DPD (Pembinaan Non-Kendali)",
+    tugasPokok: "Mengagregasi produk unggulan dari cabang kota, mengelola gudang/distribusi antar-kota, dan memverifikasi laporan cabang.",
+    fungsi: [
+      "Menyeleksi produk lolos Toko Kota yang laris & siap pasok untuk naik ke Toko Provinsi",
+      "Mengatur distribusi antar-kota dan kualitas pengiriman bersama Kelompok C",
+      "Memeriksa laporan mingguan/bulanan cabang kota sebelum konsolidasi nasional",
+    ],
+    tokoDanJasa: "Produk unggulan lintas kota & jasa lintas kota (Travel wisata, EO seminar/bazar provinsi).",
+    ritmePelaporan: "Rekap dua mingguan & laporan konsolidasi bulanan ke Kantor Pusat.",
+    indikatorUkuran: "Jumlah produk naik kelas Kota → Provinsi, ketepatan distribusi antar-kota (OTIF).",
+  },
+  {
+    level: "KOTA",
+    unitTitle: "Cabang / Pengelola Kota & Kabupaten",
+    storeTitle: "Toko Kota",
+    partnerLiaison: "DPC (Pembinaan Non-Kendali)",
+    tugasPokok: "Ujung tombak layanan anggota: verifikasi anggota baru, kurasi awal UMKM, verifikasi izin jasa, dan operasional Toko Kota.",
+    fungsi: [
+      "Menerima titipan produk UMKM, melakukan kurasi awal atau mengembalikan dengan catatan perbaikan",
+      "Memeriksa izin usaha jasa anggota sebelum tayang di katalog",
+      "Memproses pesanan lokal, pindai QR KTA, serta meninjau bukti force majeure anggota",
+    ],
+    tokoDanJasa: "Produk UMKM lokal (prioritas skema Titip Jual) & jasa lokal (Bimbel, desain kemasan, servis).",
+    ritmePelaporan: "Laporan operasional & penjualan mingguan ke Koordinator Provinsi.",
+    indikatorUkuran: "Jumlah UMKM terkurasi, rasio produk anggota vs barang luar, kepuasan layanan anggota.",
+  },
+] as const;
+
+export const REGIONAL_RACI_MATRIX = [
+  {
+    work: "Verifikasi anggota baru & KTA",
+    kota: "Penanggung Jawab Utama (R)",
+    provinsi: "Pemantau & Rekap (I)",
+    nasional: "Standar & Database Pusat (A)",
+  },
+  {
+    work: "Kurasi produk UMKM & izin jasa",
+    kota: "Kurasi Awal & Catatan Perbaikan (R)",
+    provinsi: "Kurasi Naik Kelas Provinsi (R)",
+    nasional: "Kurasi Nasional & Standar Mutu (A)",
+  },
+  {
+    work: "Distribusi antar-kota & gudang",
+    kota: "Penjemputan & Ambil di Tempat (C)",
+    provinsi: "Penanggung Jawab Utama (R/A)",
+    nasional: "Standar SLA & Mitra Logistik (I)",
+  },
+  {
+    work: "Harga & kontrak pembeli besar",
+    kota: "Usulan Kapasitas Pasok Lokal (C)",
+    provinsi: "Agregasi Volume Provinsi (C)",
+    nasional: "Penanggung Jawab Utama (R/A)",
+  },
+  {
+    work: "Pembukuan & usulan SHU",
+    kota: "Pencatatan Transaksi Cabang (R)",
+    provinsi: "Verifikasi Laporan Cabang (C)",
+    nasional: "Konsolidasi & Usulan RAT (R/A)",
+  },
+] as const;
+
+export const COOPERATION_SCHEMES = [
+  {
+    code: "TITIP_JUAL",
+    label: "Titip Jual (Konsinyasi / Komisi)",
+    recommendedStage: "Direkomendasikan tahap awal (Toko Kota)",
+    cashImpact: "Kas koperasi tidak tertahan di persediaan stok",
+    accountingTreatment: "Pendapatan dicatat sebesar komisi koperasi; hak penjualan dikreditkan ke Utang ke Anggota UMKM.",
+  },
+  {
+    code: "BELI_PUTUS",
+    label: "Beli Putus (Perdagangan)",
+    recommendedStage: "Produk laris berputaran cepat & kontrak B2B terukur",
+    cashImpact: "Memerlukan modal kerja pembelian persediaan",
+    accountingTreatment: "Pendapatan dagang dicatat penuh beserta HPP persediaan dan margin bersih perdagangan.",
+  },
+  {
+    code: "FASILITASI_JASA",
+    label: "Fasilitasi Jasa Milik Anggota",
+    recommendedStage: "Travel, EO, Bimbel, Jasa Lainnya, dan Umroh khusus mitra PPIU berizin",
+    cashImpact: "Nol biaya stok; koperasi menerima komisi fasilitasi",
+    accountingTreatment: "Komisi masuk pendapatan koperasi (kembali ke SHU); hak bersih diteruskan ke anggota penyedia jasa.",
+  },
+] as const;
+
+export const GOVERNANCE_LINES = {
+  cooperativeCommand: {
+    title: "Garis Komando Koperasi",
+    levels: ["Pengelola Nasional / Pengurus Pusat", "Pengelola Provinsi (Korwil)", "Pengelola Kota / Kabupaten (Cabang)"],
+    authorities: [
+      "Instruksi operasional & standar kurasi produk/jasa",
+      "Pengendalian rekening bank, kas, dan pembukuan double-entry",
+      "Pengelolaan aset, kontrak dagang, dan laporan keuangan ke RAT",
+    ],
+  },
+  partnerGuidance: {
+    title: "Garis Mitra Pembina (DPP / DPD / DPC)",
+    levels: ["DPP (Mitra Pembina Pusat)", "DPD (Mitra Pembina Provinsi)", "DPC (Mitra Pembina Kota/Kab)"],
+    authorities: [
+      "Pembinaan kelembagaan, kemitraan komunitas, dan sosialisasi",
+      "Pendataan potensi pelaku UMKM dan penyedia jasa di daerah",
+      "TIDAK memiliki hak mutasi rekening, penguasaan aset, atau persetujuan operasional di aplikasi",
+    ],
+    prohibition:
+      "Mitra pembina tidak mengendalikan rekening, aset, atau keputusan operasional koperasi. Keanggotaan bersifat sukarela dan tidak mensyaratkan afiliasi politik.",
+  },
+} as const;
+
+export const REGIONAL_MODELS_COMPARISON = [
+  {
+    id: "MODEL_1_PRIMER_NASIONAL",
+    name: "Model 1 — Koperasi Primer Nasional dengan Kantor Cabang",
+    legalForm: "1 badan hukum nasional; Provinsi sebagai Koordinator Wilayah dan Kota sebagai Cabang.",
+    pros: "Pembukuan terpusat lebih cepat, satu izin badan hukum, standar aplikasi seragam sejak hari pertama.",
+    cons: "Pengelolaan cabang sangat bergantung pada disiplin pelaporan ke pusat dan delegasi kewenangan yang jelas.",
+  },
+  {
+    id: "MODEL_2_BERJENJANG",
+    name: "Model 2 — Koperasi Berjenjang (Primer Kota → Sekunder Provinsi → Sekunder Nasional)",
+    legalForm: "Tiap kota memiliki koperasi primer mandiri yang bergabung membentuk sekunder provinsi dan nasional.",
+    pros: "Otonomi penuh tiap kota dan kedekatan RAT di tingkat kabupaten/kota.",
+    cons: "Pendirian multi badan hukum membutuhkan waktu, biaya notaris, dan konsolidasi akuntansi lebih kompleks.",
+  },
+] as const;
+
+export const PRE_PRODUCTION_TASKS = [
+  {
+    step: 1,
+    title: "Server & Database Produksi Bersama",
+    detail: "Migrasi dari prototipe lokal ke server produksi terenkripsi dengan backup otomatis harian & replikasi wilayah.",
+  },
+  {
+    step: 2,
+    title: "Login Verifikasi Nomor HP & Identitas (e-KYC)",
+    detail: "Autentikasi OTP HP, verifikasi identitas anggota, dan aktivasi hak akses RBAC per cabang kota/provinsi.",
+  },
+  {
+    step: 3,
+    title: "Integrasi Pembayaran Penyedia Berizin (BI/OJK)",
+    detail: "Koneksi resmi Virtual Account Bank & QRIS PJP berizin untuk pembayaran iuran, toko, dan jasa anggota.",
+  },
+  {
+    step: 4,
+    title: "Audit Keamanan & Kepatuhan UU PDP No. 27/2022",
+    detail: "Penetration testing, enkripsi data sensitif, tokenisasi QR non-PII, dan penunjukan Petugas Pelindungan Data (DPO).",
+  },
+  {
+    step: 5,
+    title: "Uji Coba Terbatas di 1 Kota Pilot",
+    detail: "Operasional nyata di 1 kota pilot (usulan: Jakarta Selatan) selama 90 hari sebelum ekspansi ke provinsi lain.",
+  },
+] as const;
+
+// ============================================================================
+// VALIDASI ESKALASI PRODUK 3 TINGKAT & VERIFIKASI JASA ANGGOTA
+// ============================================================================
+
+export type ProductCurationStatus =
+  | "MENUNGGU_KURASI"
+  | "PERLU_PERBAIKAN"
+  | "LOLOS_KOTA"
+  | "TAMPIL_PROVINSI"
+  | "TAMPIL_NASIONAL";
+
+export function validateProductPromotion(params: {
+  currentStatus: string;
+  targetStatus: ProductCurationStatus;
+  actorRoles: string[];
+  feedback?: string | null;
+}): { allowed: boolean; nextStoreTier?: "KOTA" | "PROVINSI" | "NASIONAL"; reason?: string } {
+  const roles = params.actorRoles;
+  const isBlockedRole =
+    roles.length === 0 ||
+    roles.every((r) => ["ANGGOTA", "PEMBINA", "PENGAWAS", "SPI", "MITRA_LOGISTIK"].includes(r));
+
+  if (isBlockedRole) {
+    return {
+      allowed: false,
+      reason:
+        "Akses ditolak: Hanya Pengelola Wilayah (Kota/Provinsi/Nasional) pada Garis Komando Koperasi yang berwenang melakukan kurasi produk.",
+    };
+  }
+
+  const isKota = roles.includes("PENGELOLA_KOTA");
+  const isProvinsi = roles.includes("PENGELOLA_PROVINSI");
+  const isNasional =
+    roles.includes("PENGELOLA_NASIONAL") ||
+    roles.includes("PENGURUS_PUSAT") ||
+    roles.includes("KEPALA_DIREKTORAT");
+
+  if (params.targetStatus === "PERLU_PERBAIKAN") {
+    if (!isKota && !isNasional) {
+      return {
+        allowed: false,
+        reason: "Hanya Pengelola Kota (atau Pengelola Nasional) yang dapat mengembalikan produk dengan catatan perbaikan.",
+      };
+    }
+    if (!["MENUNGGU_KURASI", "LOLOS_KOTA"].includes(params.currentStatus)) {
+      return {
+        allowed: false,
+        reason: "Status produk saat ini tidak dapat dikembalikan untuk perbaikan kurasi awal.",
+      };
+    }
+    const cleanFeedback = params.feedback?.trim() ?? "";
+    if (cleanFeedback.length < 10) {
+      return {
+        allowed: false,
+        reason:
+          "Catatan perbaikan wajib diisi minimal 10 karakter agar anggota tahu bagian apa yang perlu diperbaiki (produk tidak ditolak begitu saja).",
+      };
+    }
+    return { allowed: true, nextStoreTier: "KOTA" };
+  }
+
+  if (params.targetStatus === "LOLOS_KOTA") {
+    if (!isKota && !isNasional) {
+      return {
+        allowed: false,
+        reason: "Hanya Pengelola Kota (atau Pengelola Nasional untuk audit) yang berwenang meloloskan produk ke Toko Kota.",
+      };
+    }
+    if (!["MENUNGGU_KURASI", "PERLU_PERBAIKAN"].includes(params.currentStatus)) {
+      return {
+        allowed: false,
+        reason: "Produk hanya dapat diloloskan ke Toko Kota dari status Menunggu Kurasi atau Perlu Perbaikan.",
+      };
+    }
+    return { allowed: true, nextStoreTier: "KOTA" };
+  }
+
+  if (params.targetStatus === "TAMPIL_PROVINSI") {
+    if (!isProvinsi && !isNasional) {
+      return {
+        allowed: false,
+        reason: "Hanya Pengelola Provinsi atau Pengelola Nasional yang berwenang menaikkan produk ke Toko Provinsi.",
+      };
+    }
+    if (params.currentStatus !== "LOLOS_KOTA") {
+      return {
+        allowed: false,
+        reason: "Produk wajib lolos kurasi Toko Kota terlebih dahulu sebelum naik ke Toko Provinsi.",
+      };
+    }
+    return { allowed: true, nextStoreTier: "PROVINSI" };
+  }
+
+  if (params.targetStatus === "TAMPIL_NASIONAL") {
+    if (!isNasional) {
+      return {
+        allowed: false,
+        reason: "Hanya Pengelola Nasional / Pengurus Pusat yang berwenang menaikkan produk ke Toko Nasional.",
+      };
+    }
+    if (params.currentStatus !== "TAMPIL_PROVINSI") {
+      return {
+        allowed: false,
+        reason: "Produk wajib tampil dan terbukti kapasitasnya di Toko Provinsi sebelum naik ke Toko Nasional.",
+      };
+    }
+    return { allowed: true, nextStoreTier: "NASIONAL" };
+  }
+
+  return { allowed: false, reason: "Target status kurasi tidak valid." };
+}
+
+export function validateServicePublish(service: {
+  category: string;
+  licenseType?: string | null;
+  licenseNumber?: string | null;
+  isPpiuVerified?: boolean;
+}): { valid: boolean; reason?: string } {
+  const cat = service.category.toUpperCase();
+  const licenseType = service.licenseType?.trim() ?? "";
+  const licenseNumber = service.licenseNumber?.trim() ?? "";
+
+  if (cat === "UMROH") {
+    if (!service.isPpiuVerified) {
+      return {
+        valid: false,
+        reason:
+          "Kepatuhan Ibadah Umroh: Paket Umroh hanya boleh ditayangkan melalui mitra PPIU berizin resmi (isPpiuVerified wajib aktif).",
+      };
+    }
+    if (licenseNumber.length < 5) {
+      return {
+        valid: false,
+        reason: "Nomor izin PPIU Kementerian Agama RI wajib diisi minimal 5 karakter sebelum publikasi.",
+      };
+    }
+    return { valid: true };
+  }
+
+  if (licenseType.length < 3 || licenseNumber.length < 4) {
+    return {
+      valid: false,
+      reason: "Jenis izin dan nomor izin usaha jasa wajib dilengkapi dan diperiksa Pengelola Kota sebelum tayang.",
+    };
+  }
+
+  return { valid: true };
+}
+
+export const SERVICE_CATEGORIES = [
+  { key: "ALL", label: "Semua Jasa" },
+  { key: "TRAVEL", label: "Travel" },
+  { key: "UMROH", label: "Umroh (Mitra PPIU)" },
+  { key: "EO", label: "EO" },
+  { key: "BIMBEL", label: "Bimbel" },
+  { key: "LAINNYA", label: "Jasa Lainnya" },
+] as const;
+
+export const SERVICE_ORDER_STAGES = [
+  { key: "PESANAN", step: 1, label: "Pesanan" },
+  { key: "KONFIRMASI", step: 2, label: "Konfirmasi" },
+  { key: "DIKERJAKAN", step: 3, label: "Dikerjakan" },
+  { key: "SELESAI", step: 4, label: "Selesai" },
+  { key: "BAGI_HASIL", step: 5, label: "Bagi Hasil" },
+] as const;
+
+export type ServiceOrderStatusKey = (typeof SERVICE_ORDER_STAGES)[number]["key"];
+
+export function getNextServiceOrderStatus(current: string): ServiceOrderStatusKey | null {
+  const idx = SERVICE_ORDER_STAGES.findIndex((s) => s.key === current);
+  if (idx === -1 || idx >= SERVICE_ORDER_STAGES.length - 1) return null;
+  return SERVICE_ORDER_STAGES[idx + 1].key;
+}
+
+// ============================================================================
+// KEAMANAN QR KTA NON-PII (UU PDP NO. 27/2022)
+// ============================================================================
+
+const OPAQUE_QR_TOKEN_REGEX = /^KDRQ-[a-f0-9]{16,64}$/i;
+
+export function isValidOpaqueQrToken(payload: string): boolean {
+  if (!payload || typeof payload !== "string") return false;
+  const trimmed = payload.trim();
+  if (!OPAQUE_QR_TOKEN_REGEX.test(trimmed)) return false;
+  // Extra guard: never allow JSON or plaintext PII markers
+  if (trimmed.includes("{") || trimmed.includes("memberNo") || trimmed.includes("KK-")) {
+    return false;
+  }
+  return true;
+}
+
+// ============================================================================
+// DOUBLE-ENTRY LEDGER VALIDATION & COOPERATIVE BOOKKEEPING BUILDERS
+// ============================================================================
+
+export interface LedgerEntryInput {
+  accountCode: string;
+  accountName: string;
+  capitalInstrument: "MODAL_SENDIRI" | "PINJAMAN_MITRA" | "MODAL_PENYERTAAN" | "OPERASIONAL";
+  debit: number;
+  credit: number;
+  memo: string;
+}
+
+export function validateDoubleEntry(entries: LedgerEntryInput[]): {
+  valid: boolean;
+  totalDebit: number;
+  totalCredit: number;
+  error?: string;
+} {
+  if (!entries.length) {
+    return { valid: false, totalDebit: 0, totalCredit: 0, error: "Jurnal tidak boleh kosong." };
+  }
+  let totalDebit = 0;
+  let totalCredit = 0;
+  for (const e of entries) {
+    if (e.debit < 0 || e.credit < 0) {
+      return { valid: false, totalDebit, totalCredit, error: "Nominal debit/kredit tidak boleh negatif." };
+    }
+    if (e.debit === 0 && e.credit === 0) {
+      return { valid: false, totalDebit, totalCredit, error: "Baris jurnal harus memiliki debit atau kredit > 0." };
+    }
+    totalDebit += Math.round(e.debit);
+    totalCredit += Math.round(e.credit);
+  }
+  if (totalDebit !== totalCredit) {
+    return {
+      valid: false,
+      totalDebit,
+      totalCredit,
+      error: `Jurnal tidak seimbang: Debit (${totalDebit}) ≠ Kredit (${totalCredit}).`,
+    };
+  }
+  return { valid: true, totalDebit, totalCredit };
+}
+
+export function buildStoreOrderLedgerEntries(params: {
+  orderNumber: string;
+  cooperationScheme: "TITIP_JUAL" | "BELI_PUTUS";
+  totalAmount: number;
+  commissionAmount: number;
+  hppTotal: number;
+  paymentMethod: string;
+}): LedgerEntryInput[] {
+  const total = Math.round(params.totalAmount);
+  if (params.cooperationScheme === "TITIP_JUAL") {
+    const commission = Math.min(total, Math.max(0, Math.round(params.commissionAmount)));
+    const payableToMember = total - commission;
+    const entries: LedgerEntryInput[] = [
+      {
+        accountCode: "1101",
+        accountName: `Kas Penerimaan Toko (${params.paymentMethod})`,
+        capitalInstrument: "OPERASIONAL",
+        debit: total,
+        credit: 0,
+        memo: `Titip Jual ${params.orderNumber}`,
+      },
+    ];
+    if (commission > 0) {
+      entries.push({
+        accountCode: "4102",
+        accountName: "Pendapatan Komisi Titip Jual UMKM",
+        capitalInstrument: "OPERASIONAL",
+        debit: 0,
+        credit: commission,
+        memo: `Komisi Koperasi ${params.orderNumber}`,
+      });
+    }
+    if (payableToMember > 0) {
+      entries.push({
+        accountCode: "2105",
+        accountName: "Utang Titip Jual ke Anggota UMKM",
+        capitalInstrument: "OPERASIONAL",
+        debit: 0,
+        credit: payableToMember,
+        memo: `Hak Penjualan UMKM ${params.orderNumber}`,
+      });
+    }
+    return entries;
+  }
+
+  // BELI_PUTUS: Revenue + COGS/Inventory recognition
+  const hpp = Math.max(0, Math.round(params.hppTotal));
+  const entries: LedgerEntryInput[] = [
+    {
+      accountCode: "1101",
+      accountName: `Kas Penerimaan Toko (${params.paymentMethod})`,
+      capitalInstrument: "OPERASIONAL",
+      debit: total,
+      credit: 0,
+      memo: `Beli Putus ${params.orderNumber}`,
+    },
+    {
+      accountCode: "4101",
+      accountName: "Pendapatan Perdagangan Beli Putus",
+      capitalInstrument: "OPERASIONAL",
+      debit: 0,
+      credit: total,
+      memo: `Pendapatan Dagang ${params.orderNumber}`,
+    },
+  ];
+  if (hpp > 0) {
+    entries.push(
+      {
+        accountCode: "5101",
+        accountName: "Harga Pokok Penjualan (HPP) Beli Putus",
+        capitalInstrument: "OPERASIONAL",
+        debit: hpp,
+        credit: 0,
+        memo: `Pengakuan HPP ${params.orderNumber}`,
+      },
+      {
+        accountCode: "1301",
+        accountName: "Persediaan Barang Dagang Koperasi",
+        capitalInstrument: "OPERASIONAL",
+        debit: 0,
+        credit: hpp,
+        memo: `Pengurangan Stok ${params.orderNumber}`,
+      }
+    );
+  }
+  return entries;
+}
+
+export function buildServiceOrderLedgerEntries(params: {
+  orderCode: string;
+  amount: number;
+  commissionAmount: number;
+  paymentMethod: string;
+}): LedgerEntryInput[] {
+  const total = Math.round(params.amount);
+  const commission = Math.min(total, Math.max(0, Math.round(params.commissionAmount)));
+  const providerNet = total - commission;
+  const entries: LedgerEntryInput[] = [
+    {
+      accountCode: "1101",
+      accountName: `Kas Fasilitasi Jasa Anggota (${params.paymentMethod})`,
+      capitalInstrument: "OPERASIONAL",
+      debit: total,
+      credit: 0,
+      memo: `Pesanan Jasa ${params.orderCode}`,
+    },
+  ];
+  if (commission > 0) {
+    entries.push({
+      accountCode: "4103",
+      accountName: "Pendapatan Komisi Fasilitasi Jasa Anggota (SHU)",
+      capitalInstrument: "OPERASIONAL",
+      debit: 0,
+      credit: commission,
+      memo: `Komisi Jasa ${params.orderCode}`,
+    });
+  }
+  if (providerNet > 0) {
+    entries.push({
+      accountCode: "2106",
+      accountName: "Hak Pembayaran Anggota Penyedia Jasa",
+      capitalInstrument: "OPERASIONAL",
+      debit: 0,
+      credit: providerNet,
+      memo: `Hak Penyedia Jasa ${params.orderCode}`,
+    });
+  }
+  return entries;
+}
+
+// ============================================================================
+// REWARD / KMP (NON-DOMINAN), HARGA, KONTROL 5 TAHAP & LOGISTIK (PRESERVED)
+// ============================================================================
+
+export const KOIN_MERAH_PUTIH_POINTS_RATE = 100;
 export const KOIN_MERAH_PUTIH_PACKS = [1, 5, 10, 25] as const;
 
 export function calculateKoinMerahPutihExchange(koinQty: number): {
@@ -149,9 +1027,9 @@ export const REWARD_CATALOG = [
   },
   {
     id: "rew-umkm-50",
-    title: "Voucher Belanja Marketplace UMKM Rp 50.000",
+    title: "Voucher Belanja Toko Koperasi Rp 50.000",
     cost: 500,
-    category: "Belanja UMKM",
+    category: "Belanja Toko",
     koinReward: 0,
   },
   {
@@ -163,16 +1041,16 @@ export const REWARD_CATALOG = [
   },
   {
     id: "rew-training",
-    title: "Akses VIP Workshop Sertifikasi Ekspor UMKM",
+    title: "Akses VIP Workshop Sertifikasi & Kurasi UMKM",
     cost: 750,
     category: "Pendidikan",
     koinReward: 0,
   },
   {
     id: "rew-project",
-    title: "Voucher Tambahan Partisipasi Proyek Produktif Rp 100.000",
+    title: "Voucher Tambahan Partisipasi Proyek Bersama Rp 100.000",
     cost: 1000,
-    category: "Crowdfunding",
+    category: "Modal Penyertaan",
     koinReward: 0,
   },
 ] as const;
@@ -265,7 +1143,7 @@ export const STAGE_EVIDENCE_CONFIG: Record<
     refLabel: "Nomor Referensi Transfer / Bukti Mutasi *",
     refPlaceholder: "Misal: TRF-BCA-2026-0098",
     notesLabel: "Catatan Rekonsiliasi Kas & Pelunasan *",
-    notesPlaceholder: "Konfirmasi kecocokan mutasi bank masuk dan pelunasan HPP ke pemasok anggota...",
+    notesPlaceholder: "Konfirmasi kecocokan mutasi bank masuk dan pelunasan hak anggota UMKM...",
     photoLabel: "Foto / Tangkapan Layar Bukti Transfer Pelunasan *",
     photoHint: "Unggah bukti transfer bank / slip pelunasan pemasok sebelum menutup jurnal Tahap 5.",
   },
@@ -294,7 +1172,7 @@ export const LOGISTICS_STEP_CONFIG: Record<
     refLabel: "Nomor Manifest Penjemputan *",
     refPlaceholder: "Misal: MNF-JPT-2026-0106",
     notesLabel: "Catatan Penjemputan & Kondisi Awal Muatan *",
-    notesPlaceholder: "Contoh: 150 karung dijemput dari gudang produsen dalam kondisi segel utuh...",
+    notesPlaceholder: "Contoh: 20 pouch dijemput dari gudang produsen dalam kondisi segel utuh...",
     photoLabel: "Foto Bukti Muat / Penjemputan Barang *",
     photoHint: "Wajib unggah foto muatan saat dinaikkan ke armada di lokasi produsen/gudang asal.",
   },
@@ -485,47 +1363,6 @@ export function validateLogisticsStepTransition(params: {
   return { allowed: true };
 }
 
-export interface LedgerEntryInput {
-  accountCode: string;
-  accountName: string;
-  capitalInstrument: "MODAL_SENDIRI" | "PINJAMAN_MITRA" | "MODAL_PENYERTAAN" | "OPERASIONAL";
-  debit: number;
-  credit: number;
-  memo: string;
-}
-
-export function validateDoubleEntry(entries: LedgerEntryInput[]): {
-  valid: boolean;
-  totalDebit: number;
-  totalCredit: number;
-  error?: string;
-} {
-  if (!entries.length) {
-    return { valid: false, totalDebit: 0, totalCredit: 0, error: "Jurnal tidak boleh kosong." };
-  }
-  let totalDebit = 0;
-  let totalCredit = 0;
-  for (const e of entries) {
-    if (e.debit < 0 || e.credit < 0) {
-      return { valid: false, totalDebit, totalCredit, error: "Nominal debit/kredit tidak boleh negatif." };
-    }
-    if (e.debit === 0 && e.credit === 0) {
-      return { valid: false, totalDebit, totalCredit, error: "Baris jurnal harus memiliki debit atau kredit > 0." };
-    }
-    totalDebit += Math.round(e.debit);
-    totalCredit += Math.round(e.credit);
-  }
-  if (totalDebit !== totalCredit) {
-    return {
-      valid: false,
-      totalDebit,
-      totalCredit,
-      error: `Jurnal tidak seimbang: Debit (${totalDebit}) ≠ Kredit (${totalCredit}).`,
-    };
-  }
-  return { valid: true, totalDebit, totalCredit };
-}
-
 export function validateStageTransition(params: {
   currentStage: OrderStageKey;
   nextStage: OrderStageKey;
@@ -553,77 +1390,43 @@ export function validateStageTransition(params: {
     };
   }
 
-  // Segregation of Duties: Pengawas/SPI, Pembina & Anggota are read-only / non-executive and cannot execute commercial transitions
   const isReadOnlyGovernance =
     params.actorRoles.length === 0 ||
     params.actorRoles.every((r) => ["PENGAWAS", "SPI", "PEMBINA", "ANGGOTA"].includes(r));
   if (isReadOnlyGovernance) {
     return {
       allowed: false,
-      reason: "Akses ditolak (Segregation of Duties): Peran Pengawas/SPI/Pembina/Anggota tidak boleh mengeksekusi transisi transaksi operasional.",
+      reason:
+        "Akses ditolak (Segregation of Duties): Peran Pengawas/SPI/Pembina/Anggota tidak boleh mengeksekusi transisi transaksi operasional.",
     };
   }
 
-  // Only Mitra Logistik or Executive Pengurus can advance SHIPMENT_POD -> INVOICE_AGING via POD/verification
   if (
     params.actorRoles.every((r) => r === "MITRA_LOGISTIK" || r === "ANGGOTA") &&
     params.nextStage !== "INVOICE_AGING"
   ) {
     return {
       allowed: false,
-      reason: "Akses ditolak (Segregation of Duties): Mitra Logistik hanya berwenang memperbarui pengiriman & memicu Invoicing melalui POD.",
+      reason:
+        "Akses ditolak (Segregation of Duties): Mitra Logistik hanya berwenang memperbarui pengiriman & memicu Invoicing melalui POD.",
     };
   }
 
-  // Segregation of Duties: PO creator cannot self-approve final Reconciliation
   if (
     params.nextStage === "RECONCILIATION" &&
     params.poCreatorId &&
     params.poCreatorId === params.actorId &&
-    !params.actorRoles.includes("PENGURUS_PUSAT")
+    !params.actorRoles.includes("PENGURUS_PUSAT") &&
+    !params.actorRoles.includes("PENGELOLA_NASIONAL")
   ) {
     return {
       allowed: false,
-      reason: "Pemisahan Tugas (Segregation of Duties): Pembuat PO tidak boleh menyetujui sendiri Rekonsiliasi & Pelunasan Pemasok.",
+      reason:
+        "Pemisahan Tugas (Segregation of Duties): Pembuat PO tidak boleh menyetujui sendiri Rekonsiliasi & Pelunasan Pemasok.",
     };
   }
 
   return { allowed: true };
-}
-
-export interface SHUEstimateInput {
-  memberModalSendiri: number;
-  totalKoperasiModalSendiri: number;
-  memberTransactionVolume: number;
-  totalKoperasiTransactionVolume: number;
-  shuNetPool: number;
-  jasaModalPercent?: number; // default 25% of SHU pool
-  jasaUsahaPercent?: number; // default 40% of SHU pool
-}
-
-export function calculateSHUEstimate(input: SHUEstimateInput) {
-  const jasaModalPct = input.jasaModalPercent ?? 25;
-  const jasaUsahaPct = input.jasaUsahaPercent ?? 40;
-  const safeTotalModal = Math.max(input.totalKoperasiModalSendiri, 1);
-  const safeTotalVolume = Math.max(input.totalKoperasiTransactionVolume, 1);
-
-  const poolJasaModal = Math.round((input.shuNetPool * jasaModalPct) / 100);
-  const poolJasaUsaha = Math.round((input.shuNetPool * jasaUsahaPct) / 100);
-
-  const memberJasaModal = Math.round(
-    (Math.max(0, input.memberModalSendiri) / safeTotalModal) * poolJasaModal
-  );
-  const memberJasaUsaha = Math.round(
-    (Math.max(0, input.memberTransactionVolume) / safeTotalVolume) * poolJasaUsaha
-  );
-
-  return {
-    poolJasaModal,
-    poolJasaUsaha,
-    memberJasaModal,
-    memberJasaUsaha,
-    totalEstimatedSHU: memberJasaModal + memberJasaUsaha,
-  };
 }
 
 export interface MarginSensitivityInput {
@@ -633,7 +1436,7 @@ export interface MarginSensitivityInput {
   hppDeltaPct: number;
   logisticsDeltaPct: number;
   revenueModel: "TRADING_MARGIN" | "MARKETING_COMMISSION";
-  commissionRate?: number; // e.g., 0.08 = 8%
+  commissionRate?: number;
 }
 
 export function calculateMarginSensitivity(input: MarginSensitivityInput) {
@@ -641,7 +1444,7 @@ export function calculateMarginSensitivity(input: MarginSensitivityInput) {
   const adjustedLogistics = Math.round(input.baseLogistics * (1 + input.logisticsDeltaPct / 100));
 
   if (input.revenueModel === "MARKETING_COMMISSION") {
-    const rate = input.commissionRate ?? 0.08;
+    const rate = input.commissionRate ?? 0.1;
     const grossCommission = Math.round(input.revenue * rate);
     const netContribution = grossCommission - adjustedLogistics;
     const marginPercent = input.revenue > 0 ? Number(((netContribution / input.revenue) * 100).toFixed(2)) : 0;
@@ -671,6 +1474,10 @@ export function calculateMarginSensitivity(input: MarginSensitivityInput) {
   };
 }
 
+/**
+ * Legacy helper kept ONLY for the non-dominant /poin Koin Merah Putih progress indicator.
+ * Official membership tiers (Classic, Silver, Gold, Platinum) are defined by MEMBER_TIERS above.
+ */
 export function computeTierProgress(points: number) {
   const safePoints = Math.max(0, Math.round(points));
   if (safePoints >= 15000) {
@@ -695,7 +1502,7 @@ export function computeTierProgress(points: number) {
     };
   }
   return {
-    currentTier: "BRONZE",
+    currentTier: "CLASSIC",
     nextTier: "SILVER",
     current: safePoints,
     target: 1500,

@@ -4,20 +4,21 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { executeMemberTransaction } from "@/lib/ledger";
 
+const allowedTxTypes = [
+  "SIMPANAN_POKOK",
+  "SIMPANAN_WAJIB",
+  "BIAYA_ADMIN_KARTU",
+  "PENEMPATAN_JAMINAN",
+] as const;
+
+const retiredBankingTypes = new Set(["TABUNGAN_SETOR", "TABUNGAN_TARIK", "TRANSFER", "BAYAR"]);
+
 const txSchema = z.object({
   idempotencyKey: z.string().min(6),
-  accountId: z.string().min(1),
-  txType: z.enum([
-    "SIMPANAN_POKOK",
-    "SIMPANAN_WAJIB",
-    "TABUNGAN_SETOR",
-    "TABUNGAN_TARIK",
-    "BAYAR",
-    "TRANSFER",
-  ]),
+  accountId: z.string().optional().nullable(),
+  txType: z.enum(allowedTxTypes),
   amount: z.number().positive().max(1_000_000_000),
-  paymentChannel: z.enum(["VA_BCA", "VA_MANDIRI", "VA_BRI", "QRIS", "INTERNAL_POS", "BANK_TRANSFER"]),
-  targetAccountId: z.string().optional(),
+  paymentChannel: z.enum(["VA_BCA", "VA_MANDIRI", "VA_BRI", "QRIS", "BANK_TRANSFER"]),
   note: z.string().max(200).optional(),
 });
 
@@ -61,50 +62,56 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const parsed = txSchema.safeParse(body);
-    if (!parsed.success) {
+
+    // Explicit regulatory rejection for retired banking/KSP transaction types
+    if (typeof body?.txType === "string" && retiredBankingTypes.has(body.txType)) {
       return NextResponse.json(
-        { error: "Data transaksi tidak lengkap atau nominal tidak valid.", issues: parsed.error.flatten() },
+        {
+          error:
+            "Kepatuhan Permenkop UKM No. 8/2021 & No. 8/2023: KODRATI adalah Koperasi Pemasaran Multi Pihak (bukan bank dan bukan KSP). Aksi setor/tarik tabungan bebas dan transfer antar-tabungan tidak dijalankan di sistem ini.",
+        },
         { status: 400 }
       );
     }
 
-    const { idempotencyKey, accountId, txType, amount, paymentChannel, targetAccountId, note } =
-      parsed.data;
+    const parsed = txSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Data transaksi iuran tidak lengkap atau nominal tidak valid.", issues: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
 
-    const isCredit =
-      txType === "SIMPANAN_POKOK" || txType === "SIMPANAN_WAJIB" || txType === "TABUNGAN_SETOR";
+    const { idempotencyKey, accountId, txType, amount, paymentChannel, note } = parsed.data;
+
     const titleMap: Record<typeof txType, string> = {
-      SIMPANAN_POKOK: "Setoran Simpanan Pokok (Sekali Bayar)",
-      SIMPANAN_WAJIB: "Setoran Simpanan Wajib Bulanan",
-      TABUNGAN_SETOR: "Setoran Pos Tabungan Anggota",
-      TABUNGAN_TARIK: "Penarikan Simpanan Sukarela",
-      BAYAR: "Pembayaran Tagihan / QRIS Koperasi",
-      TRANSFER: "Transfer Antar-Pos Tabungan",
+      SIMPANAN_POKOK: "Simpanan Pokok Anggota (Sekali Bayar)",
+      SIMPANAN_WAJIB:
+        amount >= 120_000
+          ? "Simpanan Wajib 12 Bulan di Muka (Syarat Tier 2 Silver)"
+          : "Iuran Simpanan Wajib Bulanan",
+      BIAYA_ADMIN_KARTU: "Usulan Administrasi & Kartu Anggota (Rp 15.000)",
+      PENEMPATAN_JAMINAN:
+        amount >= 5_000_000
+          ? "Penempatan Jaminan Tier 4 Platinum (Terkunci)"
+          : "Penempatan Jaminan Tier 3 Gold (Terkunci)",
     };
 
     const pointsAwarded =
-      txType === "SIMPANAN_POKOK"
-        ? 100
-        : txType === "SIMPANAN_WAJIB"
-          ? 50
-          : txType === "TABUNGAN_SETOR"
-            ? Math.min(100, Math.floor(amount / 10000))
-            : 0;
+      txType === "SIMPANAN_POKOK" ? 100 : txType === "SIMPANAN_WAJIB" ? 50 : 0;
 
     const result = await executeMemberTransaction({
       idempotencyKey,
       userId: session.user.id,
-      accountId,
+      accountId: accountId ?? null,
       txType,
-      direction: isCredit ? "CREDIT" : "DEBIT",
+      direction: txType === "BIAYA_ADMIN_KARTU" ? "DEBIT" : "CREDIT",
       amount,
       paymentChannel,
-      targetAccountId,
       title: note?.trim() ? `${titleMap[txType]} — ${note.trim()}` : titleMap[txType],
       description:
         note?.trim() ||
-        `Diproses melalui kanal ${paymentChannel.replace("_", " ")} (Payment Gateway Berizin / Pencatatan Rekening Koperasi).`,
+        `Diproses melalui kanal ${paymentChannel.replace("_", " ")} (penyedia pembayaran berizin).`,
       pointsAwarded,
       actorName: session.user.fullName,
       actorRole: session.roleCodes[0] ?? "ANGGOTA",

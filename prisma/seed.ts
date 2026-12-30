@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("Seeding database Koperasi Digital KODRATI...");
+  console.log("Seeding database Koperasi Pemasaran Multi Pihak KODRATI (Konsep Berjenjang 3 Tingkat)...");
 
   // Clean existing seed data in dependency order
   await prisma.auditLog.deleteMany();
@@ -19,6 +19,10 @@ async function main() {
   await prisma.programEvent.deleteMany();
   await prisma.projectParticipation.deleteMany();
   await prisma.crowdfundingProject.deleteMany();
+  await prisma.forceMajeureClaim.deleteMany();
+  await prisma.founderDecisionState.deleteMany();
+  await prisma.serviceOrder.deleteMany();
+  await prisma.memberService.deleteMany();
   await prisma.orderStageControl.deleteMany();
   await prisma.orderItem.deleteMany();
   await prisma.order.deleteMany();
@@ -33,11 +37,14 @@ async function main() {
   await prisma.user.deleteMany();
   await prisma.regionalUnit.deleteMany();
 
-  // 1. Regional Units (Pusat + 3 Unit Daerah)
+  // 1. Hirarki Wilayah 3 Tingkat (Nasional -> Provinsi -> Kota/Kabupaten)
   const hq = await prisma.regionalUnit.create({
     data: {
-      code: "KDP-00",
+      code: "KDR-NAS",
       name: "Kantor Pusat KODRATI (Nasional)",
+      level: "NASIONAL",
+      storeName: "Toko Nasional KODRATI",
+      partnerLiaisonLevel: "DPP",
       province: "DKI Jakarta",
       city: "Jakarta Selatan",
       address: "Jl. Sultan Agung No. 9, RT.1/RW.1, Guntur, Setiabudi, Jakarta Selatan 12980",
@@ -45,52 +52,117 @@ async function main() {
     },
   });
 
-  const unitJabar = await prisma.regionalUnit.create({
+  const provDki = await prisma.regionalUnit.create({
     data: {
-      code: "UKD-JB",
-      name: "Unit Koperasi Daerah Jawa Barat",
+      code: "KDR-PROV-DKI",
+      name: "Koordinator Wilayah DKI Jakarta",
+      level: "PROVINSI",
+      parentId: hq.id,
+      storeName: "Toko Provinsi DKI Jakarta",
+      partnerLiaisonLevel: "DPD",
+      province: "DKI Jakarta",
+      city: "Jakarta Pusat",
+      address: "Jl. Medan Merdeka Selatan No. 18, Gambir, Jakarta Pusat 10110",
+    },
+  });
+
+  const provJabar = await prisma.regionalUnit.create({
+    data: {
+      code: "KDR-PROV-JB",
+      name: "Koordinator Wilayah Jawa Barat",
+      level: "PROVINSI",
+      parentId: hq.id,
+      storeName: "Toko Provinsi Jawa Barat",
+      partnerLiaisonLevel: "DPD",
       province: "Jawa Barat",
       city: "Bandung",
       address: "Jl. Asia Afrika No. 112, Sumur Bandung, Kota Bandung 40111",
     },
   });
 
-  const unitJatim = await prisma.regionalUnit.create({
+  const provJatim = await prisma.regionalUnit.create({
     data: {
-      code: "UKD-JT",
-      name: "Unit Koperasi Daerah Jawa Timur",
+      code: "KDR-PROV-JT",
+      name: "Koordinator Wilayah Jawa Timur",
+      level: "PROVINSI",
+      parentId: hq.id,
+      storeName: "Toko Provinsi Jawa Timur",
+      partnerLiaisonLevel: "DPD",
       province: "Jawa Timur",
       city: "Surabaya",
       address: "Jl. Basuki Rahmat No. 88, Genteng, Kota Surabaya 60271",
     },
   });
 
-  const unitSumut = await prisma.regionalUnit.create({
+  const kotaJaksel = await prisma.regionalUnit.create({
     data: {
-      code: "UKD-SU",
-      name: "Unit Koperasi Daerah Sumatera Utara",
-      province: "Sumatera Utara",
-      city: "Medan",
-      address: "Jl. Diponegoro No. 45, Medan Petisah, Kota Medan 20112",
+      code: "KDR-KOTA-JKS",
+      name: "Cabang Kota Jakarta Selatan",
+      level: "KOTA",
+      parentId: provDki.id,
+      storeName: "Toko Kota Jakarta Selatan",
+      partnerLiaisonLevel: "DPC",
+      isPilotCity: true,
+      province: "DKI Jakarta",
+      city: "Jakarta Selatan",
+      address: "Jl. Tebet Raya No. 44, Tebet, Kota Jakarta Selatan 12810",
     },
   });
 
-  // 2. Demo Users & Organizational Roster
+  const kotaBandung = await prisma.regionalUnit.create({
+    data: {
+      code: "KDR-KOTA-BDG",
+      name: "Cabang Kota Bandung",
+      level: "KOTA",
+      parentId: provJabar.id,
+      storeName: "Toko Kota Bandung",
+      partnerLiaisonLevel: "DPC",
+      province: "Jawa Barat",
+      city: "Bandung",
+      address: "Jl. Braga No. 72, Sumur Bandung, Kota Bandung 40111",
+    },
+  });
+
+  await prisma.regionalUnit.create({
+    data: {
+      code: "KDR-KOTA-SBY",
+      name: "Cabang Kota Surabaya",
+      level: "KOTA",
+      parentId: provJatim.id,
+      storeName: "Toko Kota Surabaya",
+      partnerLiaisonLevel: "DPC",
+      province: "Jawa Timur",
+      city: "Surabaya",
+      address: "Jl. Tunjungan No. 55, Genteng, Kota Surabaya 60275",
+    },
+  });
+
+  const cardExpiry = new Date("2028-12-31T23:59:59+07:00");
+
+  // 2. Demo Users & Organizational Roster (6 Demo Profiles + Producers/Directors)
   const oza = await prisma.user.create({
     data: {
       email: "oza.hotama@kodrati.id",
-      passwordHash: "demo-oza-2026",
+      passwordHash: "demo-oza-2027",
       fullName: "Oza Hotama",
       phone: "0812-8890-1123",
       avatarInitials: "OH",
       memberProfile: {
         create: {
-          memberNumber: "KK-2026-000123",
+          memberNumber: "KK-2027-000001",
           status: "ACTIVE",
           stakeholderGroup: "PENGOLAH_UMKM",
-          regionalUnitId: hq.id,
+          regionalUnitId: kotaJaksel.id,
           joinedAt: new Date("2026-01-12T08:00:00+07:00"),
-          tierLevel: "SILVER",
+          tierLevel: "CLASSIC",
+          qrOpaqueToken: "KDRQ-9f4a2c8e1b7d40a1e63f8c29b50d7e12",
+          cardValidUntil: cardExpiry,
+          adminCardFeePaid: true,
+          adminCardFeeAllocation: "ADMIN_KARTU",
+          collateralPlacementAmount: 0,
+          arrearsMonths: 0,
+          forceMajeureActive: false,
+          annualTransactionVolume: 6000000, // Baseline SHU Rp250.000 (Jasa Usaha Rp200rb + Jasa Modal Rp50rb)
           pointsBalance: 2450,
           koinMerahPutih: 12,
           nikMasked: "3174••••••••4123",
@@ -103,7 +175,97 @@ async function main() {
         },
       },
       roles: {
-        create: [{ role: "ANGGOTA", title: "Anggota Aktif — Kelompok D (Pengolah & UMKM)", isPrimary: true }],
+        create: [
+          {
+            role: "ANGGOTA",
+            regionalUnitId: kotaJaksel.id,
+            title: "Anggota Aktif — Kelompok D (Pengolah & UMKM)",
+            isPrimary: true,
+          },
+        ],
+      },
+    },
+  });
+
+  const pengelolaKota = await prisma.user.create({
+    data: {
+      email: "kota.jaksel@kodrati.id",
+      passwordHash: "demo-kota-2027",
+      fullName: "Rina Wulandari",
+      phone: "0812-3344-5510",
+      avatarInitials: "RW",
+      memberProfile: {
+        create: {
+          memberNumber: "KK-2027-000011",
+          status: "ACTIVE",
+          stakeholderGroup: "PEMASOK_PEDAGANG",
+          regionalUnitId: kotaJaksel.id,
+          joinedAt: new Date("2026-01-05T08:00:00+07:00"),
+          tierLevel: "SILVER",
+          qrOpaqueToken: "KDRQ-3a8e19f02d6c4b77a91e5d38f20c4a61",
+          cardValidUntil: cardExpiry,
+          adminCardFeePaid: true,
+          annualTransactionVolume: 9200000,
+          pointsBalance: 4100,
+          nikMasked: "3174••••••••0011",
+          bankName: "Bank Mandiri",
+          bankAccountMasked: "124-00-••••-3311",
+          pdpConsentAt: new Date("2026-01-05T08:10:00+07:00"),
+          kycVerified: true,
+        },
+      },
+      roles: {
+        create: [
+          {
+            role: "PENGELOLA_KOTA",
+            regionalUnitId: kotaJaksel.id,
+            title: "Pengelola Kota — Cabang Jakarta Selatan",
+            isPrimary: true,
+          },
+          { role: "ANGGOTA", regionalUnitId: kotaJaksel.id, title: "Anggota Aktif" },
+        ],
+      },
+    },
+  });
+
+  await prisma.user.create({
+    data: {
+      email: "provinsi.dki@kodrati.id",
+      passwordHash: "demo-provinsi-2027",
+      fullName: "Hendra Kusuma",
+      phone: "0811-7766-2290",
+      avatarInitials: "HK",
+      memberProfile: {
+        create: {
+          memberNumber: "KK-2027-000008",
+          status: "ACTIVE",
+          stakeholderGroup: "DISTRIBUTOR_JASA",
+          regionalUnitId: provDki.id,
+          joinedAt: new Date("2026-01-04T08:00:00+07:00"),
+          tierLevel: "GOLD",
+          qrOpaqueToken: "KDRQ-7c2f51d8e4a930b6c18f7e4a2d90b35c",
+          cardValidUntil: cardExpiry,
+          adminCardFeePaid: true,
+          collateralPlacementAmount: 1000000,
+          annualTransactionVolume: 14500000,
+          pointsBalance: 6900,
+          nikMasked: "3171••••••••0008",
+          bankName: "Bank BCA",
+          bankAccountMasked: "521-••••-0808",
+          pdpConsentAt: new Date("2026-01-04T08:10:00+07:00"),
+          kycVerified: true,
+        },
+      },
+      roles: {
+        create: [
+          {
+            role: "PENGELOLA_PROVINSI",
+            regionalUnitId: provDki.id,
+            title: "Pengelola Provinsi — Koordinator Wilayah DKI Jakarta",
+            isPrimary: true,
+          },
+          { role: "ANGGOTA", regionalUnitId: provDki.id, title: "Anggota Aktif" },
+        ],
       },
     },
   });
@@ -111,18 +273,23 @@ async function main() {
   const engeline = await prisma.user.create({
     data: {
       email: "engeline.kawilarang@kodrati.id",
-      passwordHash: "demo-ketua-2026",
+      passwordHash: "demo-ketua-2027",
       fullName: "Engeline Kawilarang",
       phone: "0811-9001-2026",
       avatarInitials: "EK",
       memberProfile: {
         create: {
-          memberNumber: "KK-2026-000001",
+          memberNumber: "KK-2027-000002",
           status: "ACTIVE",
           stakeholderGroup: "PENGEMBANGAN_USAHA",
           regionalUnitId: hq.id,
           joinedAt: new Date("2026-01-02T08:00:00+07:00"),
           tierLevel: "PLATINUM",
+          qrOpaqueToken: "KDRQ-1e9b47a3f5c82d60e3a71b94c8f20d4e",
+          cardValidUntil: cardExpiry,
+          adminCardFeePaid: true,
+          collateralPlacementAmount: 5000000,
+          annualTransactionVolume: 24000000,
           pointsBalance: 16800,
           nikMasked: "3174••••••••0001",
           npwpMasked: "01.100.•••.2-011.000",
@@ -134,9 +301,20 @@ async function main() {
       },
       roles: {
         create: [
-          { role: "PENGURUS_PUSAT", title: "Ketua Koperasi Pusat KODRATI", isPrimary: true },
-          { role: "KEPALA_DIREKTORAT", directorate: "KEUANGAN_OPERASI", title: "Koordinator Pengurus Eksekutif" },
-          { role: "ANGGOTA", title: "Anggota Pendiri" },
+          {
+            role: "PENGELOLA_NASIONAL",
+            regionalUnitId: hq.id,
+            title: "Pengelola Nasional & Ketua Pengurus Pusat KODRATI",
+            isPrimary: true,
+          },
+          { role: "PENGURUS_PUSAT", regionalUnitId: hq.id, title: "Ketua Koperasi Pusat KODRATI" },
+          {
+            role: "KEPALA_DIREKTORAT",
+            directorate: "KEUANGAN_OPERASI",
+            regionalUnitId: hq.id,
+            title: "Koordinator Pengurus Eksekutif",
+          },
+          { role: "ANGGOTA", regionalUnitId: hq.id, title: "Anggota Pendiri" },
         ],
       },
     },
@@ -145,18 +323,23 @@ async function main() {
   const suparmaji = await prisma.user.create({
     data: {
       email: "suparmaji.spi@kodrati.id",
-      passwordHash: "demo-spi-2026",
+      passwordHash: "demo-spi-2027",
       fullName: "S. Suparmaji",
       phone: "0811-9002-2026",
       avatarInitials: "SS",
       memberProfile: {
         create: {
-          memberNumber: "KK-2026-000002",
+          memberNumber: "KK-2027-000003",
           status: "ACTIVE",
           stakeholderGroup: "PENGEMBANGAN_USAHA",
           regionalUnitId: hq.id,
           joinedAt: new Date("2026-01-02T08:00:00+07:00"),
           tierLevel: "GOLD",
+          qrOpaqueToken: "KDRQ-5d4c82b1e9a07f36c2d81e54a7b39f10",
+          cardValidUntil: cardExpiry,
+          adminCardFeePaid: true,
+          collateralPlacementAmount: 1000000,
+          annualTransactionVolume: 8500000,
           pointsBalance: 6400,
           nikMasked: "3171••••••••0002",
           bankName: "Bank BRI",
@@ -167,9 +350,9 @@ async function main() {
       },
       roles: {
         create: [
-          { role: "PENGAWAS", title: "Ketua Pengawas Independen", isPrimary: true },
-          { role: "SPI", title: "Pimpinan Satuan Pengawas Internal (Independen)" },
-          { role: "ANGGOTA", title: "Anggota Aktif" },
+          { role: "PENGAWAS", regionalUnitId: hq.id, title: "Ketua Pengawas Independen", isPrimary: true },
+          { role: "SPI", regionalUnitId: hq.id, title: "Pimpinan Satuan Pengawas Internal (Independen)" },
+          { role: "ANGGOTA", regionalUnitId: hq.id, title: "Anggota Aktif" },
         ],
       },
     },
@@ -178,18 +361,23 @@ async function main() {
   const mitraLogistik = await prisma.user.create({
     data: {
       email: "logistik.nusantara@kodrati.id",
-      passwordHash: "demo-logistik-2026",
+      passwordHash: "demo-logistik-2027",
       fullName: "Budi Santoso (Logistik Nusantara)",
       phone: "0813-7745-9088",
       avatarInitials: "BS",
       memberProfile: {
         create: {
-          memberNumber: "KK-2026-000045",
+          memberNumber: "KK-2027-000045",
           status: "ACTIVE",
           stakeholderGroup: "DISTRIBUTOR_JASA",
-          regionalUnitId: unitJabar.id,
+          regionalUnitId: kotaBandung.id,
           joinedAt: new Date("2026-01-20T09:00:00+07:00"),
           tierLevel: "GOLD",
+          qrOpaqueToken: "KDRQ-8b1e63f4c2d95a07e4b28c61f3a90d72",
+          cardValidUntil: cardExpiry,
+          adminCardFeePaid: true,
+          collateralPlacementAmount: 1000000,
+          annualTransactionVolume: 11200000,
           pointsBalance: 5850,
           nikMasked: "3273••••••••7745",
           bankName: "Bank BNI",
@@ -200,8 +388,13 @@ async function main() {
       },
       roles: {
         create: [
-          { role: "MITRA_LOGISTIK", title: "Mitra Distribusi & Armada (Kelompok C)", isPrimary: true },
-          { role: "ANGGOTA", title: "Anggota Kelompok C — Distributor & Jasa" },
+          {
+            role: "MITRA_LOGISTIK",
+            regionalUnitId: kotaBandung.id,
+            title: "Mitra Distribusi & Armada (Kelompok C)",
+            isPrimary: true,
+          },
+          { role: "ANGGOTA", regionalUnitId: kotaBandung.id, title: "Anggota Kelompok C — Distributor & Jasa" },
         ],
       },
     },
@@ -210,18 +403,22 @@ async function main() {
   const produsenKopi = await prisma.user.create({
     data: {
       email: "kelompok.tani.gayo@kodrati.id",
-      passwordHash: "demo-produsen-2026",
+      passwordHash: "demo-produsen-2027",
       fullName: "KUB Kopi Gayo Lestari",
       phone: "0812-6004-5521",
       avatarInitials: "KG",
       memberProfile: {
         create: {
-          memberNumber: "KK-2026-000078",
+          memberNumber: "KK-2027-000078",
           status: "ACTIVE",
           stakeholderGroup: "PRODUSEN",
-          regionalUnitId: unitSumut.id,
+          regionalUnitId: hq.id,
           joinedAt: new Date("2026-02-01T08:00:00+07:00"),
           tierLevel: "SILVER",
+          qrOpaqueToken: "KDRQ-4f7a91c3e2b60d85a1c47f29e8b36d04",
+          cardValidUntil: cardExpiry,
+          adminCardFeePaid: true,
+          annualTransactionVolume: 18000000,
           pointsBalance: 3200,
           nikMasked: "1104••••••••5521",
           bankName: "Bank BRI",
@@ -231,7 +428,7 @@ async function main() {
         },
       },
       roles: {
-        create: [{ role: "ANGGOTA", title: "Anggota Kelompok A — Produsen", isPrimary: true }],
+        create: [{ role: "ANGGOTA", regionalUnitId: hq.id, title: "Anggota Kelompok A — Produsen", isPrimary: true }],
       },
     },
   });
@@ -239,18 +436,23 @@ async function main() {
   const pemasokBeras = await prisma.user.create({
     data: {
       email: "tani.organik.cianjur@kodrati.id",
-      passwordHash: "demo-pemasok-2026",
+      passwordHash: "demo-pemasok-2027",
       fullName: "Sentra Padi Organik Cianjur",
       phone: "0815-2211-8800",
       avatarInitials: "SP",
       memberProfile: {
         create: {
-          memberNumber: "KK-2026-000089",
+          memberNumber: "KK-2027-000089",
           status: "ACTIVE",
           stakeholderGroup: "PEMASOK_PEDAGANG",
-          regionalUnitId: unitJabar.id,
+          regionalUnitId: kotaBandung.id,
           joinedAt: new Date("2026-02-05T08:00:00+07:00"),
           tierLevel: "GOLD",
+          qrOpaqueToken: "KDRQ-6e3b28d4f1a97c52b8e04d16a9f35c87",
+          cardValidUntil: cardExpiry,
+          adminCardFeePaid: true,
+          collateralPlacementAmount: 1000000,
+          annualTransactionVolume: 15000000,
           pointsBalance: 7100,
           nikMasked: "3203••••••••8800",
           bankName: "Bank Mandiri",
@@ -260,7 +462,14 @@ async function main() {
         },
       },
       roles: {
-        create: [{ role: "ANGGOTA", title: "Anggota Kelompok B — Pemasok & Pedagang", isPrimary: true }],
+        create: [
+          {
+            role: "ANGGOTA",
+            regionalUnitId: kotaBandung.id,
+            title: "Anggota Kelompok B — Pemasok & Pedagang",
+            isPrimary: true,
+          },
+        ],
       },
     },
   });
@@ -268,18 +477,23 @@ async function main() {
   const jermiaKeuangan = await prisma.user.create({
     data: {
       email: "jermia.keuangan@kodrati.id",
-      passwordHash: "demo-keuangan-2026",
+      passwordHash: "demo-keuangan-2027",
       fullName: "Jermia Eka Leksana",
       phone: "0811-8803-2026",
       avatarInitials: "JL",
       memberProfile: {
         create: {
-          memberNumber: "KK-2026-000010",
+          memberNumber: "KK-2027-000010",
           status: "ACTIVE",
           stakeholderGroup: "PENGEMBANGAN_USAHA",
           regionalUnitId: hq.id,
           joinedAt: new Date("2026-01-03T08:00:00+07:00"),
           tierLevel: "GOLD",
+          qrOpaqueToken: "KDRQ-2c9d54a7b1e83f60d4c92a75e1b86f33",
+          cardValidUntil: cardExpiry,
+          adminCardFeePaid: true,
+          collateralPlacementAmount: 1000000,
+          annualTransactionVolume: 10000000,
           pointsBalance: 8200,
           nikMasked: "3174••••••••0010",
           bankName: "Bank BCA",
@@ -293,16 +507,17 @@ async function main() {
           {
             role: "KEPALA_DIREKTORAT",
             directorate: "KEUANGAN_OPERASI",
+            regionalUnitId: hq.id,
             title: "Direktur Keuangan & Operasi",
             isPrimary: true,
           },
-          { role: "ANGGOTA", title: "Anggota Aktif" },
+          { role: "ANGGOTA", regionalUnitId: hq.id, title: "Anggota Aktif" },
         ],
       },
     },
   });
 
-  // 3. Savings Accounts for Oza Hotama (Simpanan Pokok 25rb sekali, Wajib 10rb/bulan)
+  // 3. Savings Accounts for Oza Hotama (NON-BANK: Simpanan Pokok Rp25.000 + Simpanan Wajib 12 bln Rp120.000 = Rp145.000)
   const accPokok = await prisma.savingsAccount.create({
     data: {
       userId: oza.id,
@@ -320,150 +535,113 @@ async function main() {
       accountType: "SIMPANAN_WAJIB",
       capitalBucket: "MODAL_SENDIRI",
       name: "Simpanan Wajib",
-      balance: 70000,
+      balance: 120000, // 12 bulan × Rp10.000 -> Total Modal Sendiri Rp145.000 (Slide 30 & Demo 1)
       autoDebitDay: 12,
       status: "LANCAR",
     },
   });
 
-  const accTabAnggota = await prisma.savingsAccount.create({
-    data: {
-      userId: oza.id,
-      accountType: "TABUNGAN_ANGGOTA",
-      capitalBucket: "ALOKASI_SUKARELA_ANGGOTA",
-      name: "Tabungan Anggota",
-      balance: 1500000,
-      targetAmount: 5000000,
-      status: "AKTIF",
-    },
-  });
-
-  const accTabPendidikan = await prisma.savingsAccount.create({
-    data: {
-      userId: oza.id,
-      accountType: "TABUNGAN_PENDIDIKAN",
-      capitalBucket: "ALOKASI_SUKARELA_ANGGOTA",
-      name: "Tabungan Pendidikan",
-      balance: 750000,
-      targetAmount: 3000000,
-      status: "AKTIF",
-    },
-  });
-
   await prisma.savingsAccount.create({
     data: {
       userId: oza.id,
-      accountType: "TABUNGAN_HARI_RAYA",
-      capitalBucket: "ALOKASI_SUKARELA_ANGGOTA",
-      name: "Tabungan Hari Raya",
-      balance: 500000,
-      targetAmount: 2500000,
-      status: "AKTIF",
-    },
-  });
-
-  await prisma.savingsAccount.create({
-    data: {
-      userId: oza.id,
-      accountType: "TABUNGAN_KESEHATAN",
-      capitalBucket: "ALOKASI_SUKARELA_ANGGOTA",
-      name: "Tabungan Kesehatan",
+      accountType: "PENEMPATAN_JAMINAN",
+      capitalBucket: "JAMINAN_TERKUNCI",
+      name: "Penempatan Jaminan Tier (Opsional)",
       balance: 0,
-      targetAmount: 2000000,
       status: "AKTIF",
     },
   });
 
-  // 4. Recent 5 Transactions for Oza Hotama (Exact Mockup Feed!)
-  const seedTxs = [
-    {
-      idempotencyKey: "seed-tx-001",
-      userId: oza.id,
-      accountId: accWajib.id,
-      txType: "SIMPANAN_WAJIB",
-      direction: "CREDIT",
-      amount: 10000,
-      pointsDelta: 50,
-      balanceBefore: 60000,
-      balanceAfter: 70000,
-      paymentChannel: "VA_MANDIRI",
-      referenceCode: "KDR-20260712-0001",
-      status: "BERHASIL",
-      title: "Setoran Simpanan Wajib",
-      description: "Iuran Simpanan Wajib Juli 2026 (Rp 10.000/bulan) melalui Virtual Account Bank Mandiri",
-      createdAt: new Date("2026-07-12T10:24:00+07:00"),
-    },
-    {
-      idempotencyKey: "seed-tx-002",
-      userId: oza.id,
-      accountId: accTabAnggota.id,
-      txType: "MARKETPLACE",
-      direction: "DEBIT",
-      amount: 85000,
-      pointsDelta: 0,
-      balanceBefore: 1585000,
-      balanceAfter: 1500000,
-      paymentChannel: "QRIS",
-      referenceCode: "KDR-20260711-0042",
-      status: "BERHASIL",
-      title: "Pembelian Produk UMKM",
-      description: "Kopi Arabika Gayo Specialty 250g — Marketplace UMKM KODRATI",
-      createdAt: new Date("2026-07-11T16:40:00+07:00"),
-    },
-    {
-      idempotencyKey: "seed-tx-003",
-      userId: oza.id,
-      accountId: accTabPendidikan.id,
-      txType: "TABUNGAN_SETOR",
-      direction: "CREDIT",
-      amount: 200000,
-      pointsDelta: 20,
-      balanceBefore: 550000,
-      balanceAfter: 750000,
-      paymentChannel: "VA_BCA",
-      referenceCode: "KDR-20260710-0019",
-      status: "BERHASIL",
-      title: "Top Up Tabungan Pendidikan",
-      description: "Alokasi dana terencana pendidikan anggota melalui VA BCA",
-      createdAt: new Date("2026-07-10T09:15:00+07:00"),
-    },
-    {
-      idempotencyKey: "seed-tx-004",
-      userId: oza.id,
-      accountId: accTabAnggota.id,
-      txType: "CROWDFUNDING",
-      direction: "DEBIT",
-      amount: 500000,
-      pointsDelta: 100,
-      balanceBefore: 2085000,
-      balanceAfter: 1585000,
-      paymentChannel: "VA_MANDIRI",
-      referenceCode: "KDR-20260708-0087",
-      status: "BERHASIL",
-      title: "Partisipasi Crowdfunding",
-      description: "Modal Penyertaan Proyek Energi Bersama Panel Surya Desa (Perjanjian MP-2026-087)",
-      createdAt: new Date("2026-07-08T14:05:00+07:00"),
-    },
-    {
-      idempotencyKey: "seed-tx-005",
-      userId: oza.id,
-      accountId: accPokok.id,
-      txType: "POIN_BONUS",
-      direction: "CREDIT",
-      amount: 0,
-      pointsDelta: 150,
-      balanceBefore: 100000,
-      balanceAfter: 100000,
-      paymentChannel: "POIN_SISTEM",
-      referenceCode: "KDR-20260707-0115",
-      status: "BERHASIL",
-      title: "Poin Investasi (Bonus Belanja)",
-      description: "Reward partisipasi transaksi UMKM & ketepatan Simpanan Wajib",
-      createdAt: new Date("2026-07-07T11:30:00+07:00"),
-    },
-  ];
-
-  await prisma.savingsTransaction.createMany({ data: seedTxs });
+  // 4. Recent Cooperative Transactions for Oza Hotama (Zero banking Setor/Tarik/Tabungan!)
+  await prisma.savingsTransaction.createMany({
+    data: [
+      {
+        idempotencyKey: "seed-tx-001",
+        userId: oza.id,
+        accountId: accWajib.id,
+        txType: "SIMPANAN_WAJIB",
+        direction: "CREDIT",
+        amount: 10000,
+        pointsDelta: 50,
+        balanceBefore: 110000,
+        balanceAfter: 120000,
+        paymentChannel: "VA_MANDIRI",
+        referenceCode: "KDR-20261212-0001",
+        status: "BERHASIL",
+        title: "Iuran Simpanan Wajib Bulanan",
+        description: "Simpanan Wajib bulan ke-12 (Rp 10.000/bulan) sebagai Modal Sendiri anggota via VA Mandiri.",
+        createdAt: new Date("2026-12-12T10:24:00+07:00"),
+      },
+      {
+        idempotencyKey: "seed-tx-002",
+        userId: oza.id,
+        accountId: null,
+        txType: "BELANJA_TOKO",
+        direction: "DEBIT",
+        amount: 85000,
+        pointsDelta: 40,
+        balanceBefore: 0,
+        balanceAfter: 0,
+        paymentChannel: "QRIS",
+        referenceCode: "PSN-000",
+        status: "BERHASIL",
+        title: "Belanja Toko Nasional — Kopi Arabika Gayo 250g",
+        description: "Transaksi produk anggota tercatat pada Jasa Usaha SHU tahun berjalan via QRIS.",
+        createdAt: new Date("2026-12-11T16:40:00+07:00"),
+      },
+      {
+        idempotencyKey: "seed-tx-003",
+        userId: oza.id,
+        accountId: accPokok.id,
+        txType: "SIMPANAN_POKOK",
+        direction: "CREDIT",
+        amount: 25000,
+        pointsDelta: 100,
+        balanceBefore: 0,
+        balanceAfter: 25000,
+        paymentChannel: "VA_BCA",
+        referenceCode: "KDR-20260112-0001",
+        status: "BERHASIL",
+        title: "Simpanan Pokok Pendaftaran Anggota",
+        description: "Simpanan Pokok Rp 25.000 (sekali bayar) tercatat sebagai Modal Sendiri anggota.",
+        createdAt: new Date("2026-01-12T08:15:00+07:00"),
+      },
+      {
+        idempotencyKey: "seed-tx-004",
+        userId: oza.id,
+        accountId: null,
+        txType: "BIAYA_ADMIN_KARTU",
+        direction: "DEBIT",
+        amount: 15000,
+        pointsDelta: 0,
+        balanceBefore: 0,
+        balanceAfter: 0,
+        paymentChannel: "QRIS",
+        referenceCode: "ADM-20260112-0001",
+        status: "BERHASIL",
+        title: "Usulan Administrasi & Kartu Anggota (Rp 15.000)",
+        description: "Pencatatan biaya administrasi & kartu (alokasi final menunggu keputusan rapat pendiri).",
+        createdAt: new Date("2026-01-12T08:16:00+07:00"),
+      },
+      {
+        idempotencyKey: "seed-tx-005",
+        userId: oza.id,
+        accountId: null,
+        txType: "CROWDFUNDING",
+        direction: "DEBIT",
+        amount: 500000,
+        pointsDelta: 100,
+        balanceBefore: 0,
+        balanceAfter: 0,
+        paymentChannel: "VA_MANDIRI",
+        referenceCode: "MP-2026-087-KDR",
+        status: "BERHASIL",
+        title: "Modal Penyertaan — Proyek Panel Surya Desa",
+        description: "Partisipasi Modal Penyertaan PP No. 33/1998 berbasis kinerja nyata (non-fixed).",
+        createdAt: new Date("2026-11-08T14:05:00+07:00"),
+      },
+    ],
+  });
 
   // Balanced Double-Entry Seed Ledger Entries
   await prisma.ledgerEntry.createMany({
@@ -475,7 +653,7 @@ async function main() {
         capitalInstrument: "MODAL_SENDIRI",
         debit: 10000,
         credit: 0,
-        memo: "Setoran Simpanan Wajib Oza Hotama (KK-2026-000123)",
+        memo: "Simpanan Wajib Oza Hotama (KK-2027-000001)",
       },
       {
         txGroupId: "JRN-SEED-001",
@@ -484,10 +662,28 @@ async function main() {
         capitalInstrument: "MODAL_SENDIRI",
         debit: 0,
         credit: 10000,
-        memo: "Setoran Simpanan Wajib Oza Hotama (KK-2026-000123)",
+        memo: "Simpanan Wajib Oza Hotama (KK-2027-000001)",
       },
       {
         txGroupId: "JRN-SEED-002",
+        accountCode: "1101",
+        accountName: "Kas Rekening Koperasi — QRIS",
+        capitalInstrument: "OPERASIONAL",
+        debit: 15000,
+        credit: 0,
+        memo: "Biaya Administrasi & Kartu Anggota KK-2027-000001",
+      },
+      {
+        txGroupId: "JRN-SEED-002",
+        accountCode: "4201",
+        accountName: "Pendapatan Administrasi & Kartu Anggota",
+        capitalInstrument: "OPERASIONAL",
+        debit: 0,
+        credit: 15000,
+        memo: "Biaya Administrasi & Kartu Anggota KK-2027-000001",
+      },
+      {
+        txGroupId: "JRN-SEED-003",
         accountCode: "1101",
         accountName: "Kas Escrow Proyek Produktif",
         capitalInstrument: "MODAL_PENYERTAAN",
@@ -496,7 +692,7 @@ async function main() {
         memo: "Partisipasi Modal Penyertaan Panel Surya Desa",
       },
       {
-        txGroupId: "JRN-SEED-002",
+        txGroupId: "JRN-SEED-003",
         accountCode: "3301",
         accountName: "Modal Penyertaan Anggota — Panel Surya Desa",
         capitalInstrument: "MODAL_PENYERTAAN",
@@ -512,12 +708,12 @@ async function main() {
     data: [
       {
         instrumentType: "MODAL_SENDIRI",
-        name: "Simpanan Pokok & Simpanan Wajib Nasional",
-        counterparty: "1.482 Anggota Aktif (5 Kelompok Pihak)",
-        amount: 645000000,
-        schemeDetail: "Ekuitas koperasi sesuai AD/ART — berhak atas perhitungan SHU tahunan",
+        name: "Simpanan Pokok & Simpanan Wajib (500 Anggota Ilustrasi)",
+        counterparty: "500 Anggota Aktif (5 Kelompok Pihak)",
+        amount: 72500000, // Exact Slide 30 & 46 baseline: 500 × Rp145.000 = Rp72,5 juta
+        schemeDetail: "Ekuitas koperasi sesuai AD/ART — Modal Sendiri anggota, bukan biaya",
         status: "AKTIF",
-        notes: "Tercatat terpisah dari dana sukarela dan modal penyertaan.",
+        notes: "Tetap milik anggota; dikembalikan sesuai ART jika keanggotaan berakhir setelah kewajiban diselesaikan.",
       },
       {
         instrumentType: "MODAL_SENDIRI",
@@ -526,7 +722,7 @@ async function main() {
         amount: 185000000,
         schemeDetail: "Dana cadangan pemupukan modal kerja koperasi",
         status: "AKTIF",
-        notes: "Tidak dapat dibagikan selama koperasi berdiri sesuai UU Perkoperasian.",
+        notes: "Tidak dapat dibagikan selama koperasi berdiri sesuai UU 25/1992.",
       },
       {
         instrumentType: "PINJAMAN_MITRA",
@@ -536,7 +732,7 @@ async function main() {
         schemeDetail: "Tenor 36 bulan • Angsuran terjadwal • Rasio DSCR terpantau 2.1x",
         maturityDate: new Date("2028-12-31T00:00:00+07:00"),
         status: "AKTIF",
-        notes: "Khusus pembiayaan pengadaan komoditas B2B dengan kontrak offtaker terikat.",
+        notes: "Khusus pengadaan komoditas B2B & pembiayaan mitra terverifikasi.",
       },
       {
         instrumentType: "MODAL_PENYERTAAN",
@@ -561,40 +757,141 @@ async function main() {
     ],
   });
 
-  // 6. Marketplace UMKM & B2B Products
-  const prodKopi = await prisma.product.create({
+  // 6. Produk UMKM Berjenjang 3 Tingkat (Toko Kota -> Toko Provinsi -> Toko Nasional)
+  // --- TOKO KOTA (LOLOS_KOTA — Demo 1: Madu Rp135.000 + Sambal Roa Rp52.000 = Rp187.000 -> SHU Rp250.000 -> Rp256.233!) ---
+  const prodMadu = await prisma.product.create({
     data: {
-      sku: "KDR-KPI-001",
-      name: "Kopi Arabika Gayo Specialty 250g",
-      category: "KOPI_NUSANTARA",
+      sku: "KDR-MDU-003",
+      name: "Madu Hutan Sumbawa 500ml",
+      category: "OLAHAN_UMKM",
       description:
-        "Biji kopi Arabika dataran tinggi Gayo (1.500 mdpl), proses semi-washed, sangrai medium. Lolos uji mutu kadar air & cupping score 84.5 oleh QC KODRATI.",
-      unit: "Pouch 250g",
-      retailPrice: 85000,
-      wholesalePrice: 68000,
-      minWholesaleQty: 12,
-      hppEstimate: 54000,
-      stock: 148,
+        "Madu nektar multiflora panen lestari anggota pengolah UMKM Jakarta Selatan, dikemas botol kaca bersegel mutu.",
+      unit: "Botol 500ml",
+      retailPrice: 135000,
+      wholesalePrice: 115000,
+      minWholesaleQty: 10,
+      hppEstimate: 108000,
+      stock: 94,
       qcStatus: "LOLOS_QC",
-      revenueModel: "TRADING_MARGIN",
-      commissionRate: 0.12,
-      producerId: produsenKopi.id,
-      regionalUnitId: unitSumut.id,
-      imageUrl: "/images/products/kopi-gayo.jpg",
-      discountPercent: 30,
+      storeTier: "KOTA",
+      curationStatus: "LOLOS_KOTA",
+      cooperationScheme: "TITIP_JUAL",
+      isMemberProduct: true,
+      originCityLabel: "Jakarta Selatan",
+      revenueModel: "MARKETING_COMMISSION",
+      commissionRate: 0.1,
+      producerId: oza.id,
+      regionalUnitId: kotaJaksel.id,
+      imageUrl: "/images/products/madu-sumbawa.jpg",
+      discountPercent: 0,
       isPromo: true,
       rating: 4.9,
-      soldCount: 412,
+      soldCount: 230,
     },
   });
 
+  const prodSambal = await prisma.product.create({
+    data: {
+      sku: "KDR-SBL-006",
+      name: "Sambal Roa Asap 200g",
+      category: "OLAHAN_UMKM",
+      description:
+        "Olahan ikan roa asap khas Nusantara dari anggota Kelompok D Jakarta Selatan, terverifikasi P-IRT & Halal.",
+      unit: "Jar 200g",
+      retailPrice: 52000,
+      wholesalePrice: 44000,
+      minWholesaleQty: 15,
+      hppEstimate: 39000,
+      stock: 210,
+      qcStatus: "LOLOS_QC",
+      storeTier: "KOTA",
+      curationStatus: "LOLOS_KOTA",
+      cooperationScheme: "TITIP_JUAL",
+      isMemberProduct: true,
+      originCityLabel: "Jakarta Selatan",
+      revenueModel: "MARKETING_COMMISSION",
+      commissionRate: 0.1,
+      producerId: oza.id,
+      regionalUnitId: kotaJaksel.id,
+      imageUrl: "/images/products/sambal-roa.jpg",
+      discountPercent: 0,
+      isPromo: true,
+      rating: 4.9,
+      soldCount: 519,
+    },
+  });
+
+  // --- PRODUK MENUNGGU KURASI KOTA (Untuk Demo 3 Pengelola Kota -> Provinsi -> Nasional) ---
+  await prisma.product.create({
+    data: {
+      sku: "KDR-KRP-007",
+      name: "Keripik Singkong 200g",
+      category: "OLAHAN_UMKM",
+      description:
+        "Keripik singkong balado renyah olahan UMKM anggota Tebet, kemasan standing pouch zipper, P-IRT aktif.",
+      unit: "Pouch 200g",
+      retailPrice: 18000,
+      wholesalePrice: 14500,
+      minWholesaleQty: 20,
+      hppEstimate: 12000,
+      stock: 120,
+      qcStatus: "MENUNGGU_QC",
+      storeTier: "KOTA",
+      curationStatus: "MENUNGGU_KURASI",
+      cooperationScheme: "TITIP_JUAL",
+      isMemberProduct: true,
+      originCityLabel: "Jakarta Selatan",
+      revenueModel: "MARKETING_COMMISSION",
+      commissionRate: 0.1,
+      producerId: oza.id,
+      regionalUnitId: kotaJaksel.id,
+      imageUrl: "/images/promo-produk-lokal.jpg",
+      discountPercent: 0,
+      isPromo: false,
+      rating: 4.8,
+      soldCount: 0,
+    },
+  });
+
+  await prisma.product.create({
+    data: {
+      sku: "KDR-KUE-008",
+      name: "Kue Kering 250g",
+      category: "OLAHAN_UMKM",
+      description:
+        "Kue kering nastar & kastengel rumahan anggota Kelompok D Jakarta Selatan, toples kedap udara, siap kurasi mutu.",
+      unit: "Toples 250g",
+      retailPrice: 35000,
+      wholesalePrice: 28000,
+      minWholesaleQty: 12,
+      hppEstimate: 24000,
+      stock: 60,
+      qcStatus: "MENUNGGU_QC",
+      storeTier: "KOTA",
+      curationStatus: "MENUNGGU_KURASI",
+      cooperationScheme: "TITIP_JUAL",
+      isMemberProduct: true,
+      originCityLabel: "Jakarta Selatan",
+      revenueModel: "MARKETING_COMMISSION",
+      commissionRate: 0.1,
+      producerId: oza.id,
+      regionalUnitId: kotaJaksel.id,
+      imageUrl: "/images/showcase-marketplace.jpg",
+      discountPercent: 0,
+      isPromo: false,
+      rating: 4.7,
+      soldCount: 0,
+    },
+  });
+
+  // --- TOKO PROVINSI (TAMPIL_PROVINSI) ---
   const prodBeras = await prisma.product.create({
     data: {
       sku: "KDR-BRS-002",
-      name: "Beras Organik Pandan Wangi Cianjur 5kg",
+      name: "Beras Pandan Wangi 5kg",
       category: "HASIL_PERTANIAN",
       description:
-        "Beras organik bersertifikat petani anggota Kelompok A Cianjur, pulen wangi alami tanpa pemutih. Tersedia harga grosir B2B untuk warung & koperasi daerah.",
+        "Beras organik bersertifikat petani anggota Cianjur, pulen wangi alami tanpa pemutih. Siap distribusi gudang Provinsi.",
       unit: "Karung 5kg",
       retailPrice: 112000,
       wholesalePrice: 96000,
@@ -602,51 +899,30 @@ async function main() {
       hppEstimate: 84000,
       stock: 320,
       qcStatus: "LOLOS_QC",
+      storeTier: "PROVINSI",
+      curationStatus: "TAMPIL_PROVINSI",
+      cooperationScheme: "BELI_PUTUS",
+      isMemberProduct: true,
+      originCityLabel: "Cianjur",
       revenueModel: "TRADING_MARGIN",
       commissionRate: 0.08,
       producerId: pemasokBeras.id,
-      regionalUnitId: unitJabar.id,
+      regionalUnitId: provJabar.id,
       imageUrl: "/images/products/beras-cianjur.jpg",
-      discountPercent: 10,
+      discountPercent: 0,
       isPromo: true,
       rating: 4.9,
       soldCount: 685,
     },
   });
 
-  const prodMadu = await prisma.product.create({
-    data: {
-      sku: "KDR-MDU-003",
-      name: "Madu Hutan Liar Sumbawa Murni 500ml",
-      category: "OLAHAN_UMKM",
-      description:
-        "Madu nektar multiflora panen lestari anggota pengolah UMKM, dikemas higienis botol kaca bersegel mutu.",
-      unit: "Botol 500ml",
-      retailPrice: 135000,
-      wholesalePrice: 110000,
-      minWholesaleQty: 10,
-      hppEstimate: 92000,
-      stock: 94,
-      qcStatus: "LOLOS_QC",
-      revenueModel: "MARKETING_COMMISSION",
-      commissionRate: 0.1,
-      producerId: oza.id,
-      regionalUnitId: hq.id,
-      imageUrl: "/images/products/madu-sumbawa.jpg",
-      discountPercent: 15,
-      isPromo: true,
-      rating: 4.8,
-      soldCount: 230,
-    },
-  });
-
   await prisma.product.create({
     data: {
       sku: "KDR-KRJ-004",
-      name: "Keranjang Anyaman Rotan Nusantara (Set 3)",
+      name: "Keranjang Rotan Set 3",
       category: "KERAJINAN",
       description:
-        "Kerajinan tangan rotan alami karya pengrajin anggota binaan Unit Daerah. Kokoh, ramah lingkungan, siap pasar ritel & ekspor.",
+        "Kerajinan tangan rotan alami karya pengrajin anggota binaan Jawa Timur. Kokoh, ramah lingkungan, siap pasar antar-kota.",
       unit: "Set (3 pcs)",
       retailPrice: 195000,
       wholesalePrice: 158000,
@@ -654,15 +930,52 @@ async function main() {
       hppEstimate: 130000,
       stock: 56,
       qcStatus: "LOLOS_QC",
+      storeTier: "PROVINSI",
+      curationStatus: "TAMPIL_PROVINSI",
+      cooperationScheme: "TITIP_JUAL",
+      isMemberProduct: true,
+      originCityLabel: "Surabaya",
       revenueModel: "MARKETING_COMMISSION",
       commissionRate: 0.12,
       producerId: oza.id,
-      regionalUnitId: unitJatim.id,
+      regionalUnitId: provJatim.id,
       imageUrl: "/images/products/rotan-nusantara.jpg",
       discountPercent: 0,
       isPromo: false,
-      rating: 4.7,
+      rating: 4.8,
       soldCount: 118,
+    },
+  });
+
+  // --- TOKO NASIONAL (TAMPIL_NASIONAL) ---
+  const prodKopi = await prisma.product.create({
+    data: {
+      sku: "KDR-KPI-001",
+      name: "Kopi Arabika Gayo 250g",
+      category: "KOPI_NUSANTARA",
+      description:
+        "Biji kopi Arabika dataran tinggi Gayo (1.500 mdpl), cupping score 84.5. Kapasitas pasok nasional terbukti untuk katalog digital & B2B.",
+      unit: "Pouch 250g",
+      retailPrice: 85000,
+      wholesalePrice: 68000,
+      minWholesaleQty: 12,
+      hppEstimate: 54000,
+      stock: 148,
+      qcStatus: "LOLOS_QC",
+      storeTier: "NASIONAL",
+      curationStatus: "TAMPIL_NASIONAL",
+      cooperationScheme: "BELI_PUTUS",
+      isMemberProduct: true,
+      originCityLabel: "Aceh",
+      revenueModel: "TRADING_MARGIN",
+      commissionRate: 0.12,
+      producerId: produsenKopi.id,
+      regionalUnitId: hq.id,
+      imageUrl: "/images/products/kopi-gayo.jpg",
+      discountPercent: 0,
+      isPromo: true,
+      rating: 4.9,
+      soldCount: 412,
     },
   });
 
@@ -672,7 +985,7 @@ async function main() {
       name: "Green Bean Kopi Toraja Sapan Grade 1 (10kg B2B)",
       category: "BAHAN_BAKU_B2B",
       description:
-        "Pasokan bahan baku B2B bagi roastery & anggota pengolah UMKM. Dilengkapi sertifikat kadar air < 12% dan Berita Acara QC Gudang.",
+        "Pasokan bahan baku B2B skala nasional bagi roastery & anggota pengolah UMKM. Kadar air < 12% dengan Berita Acara QC Gudang.",
       unit: "Karung 10kg",
       retailPrice: 1450000,
       wholesalePrice: 1320000,
@@ -680,10 +993,15 @@ async function main() {
       hppEstimate: 1180000,
       stock: 42,
       qcStatus: "LOLOS_QC",
+      storeTier: "NASIONAL",
+      curationStatus: "TAMPIL_NASIONAL",
+      cooperationScheme: "BELI_PUTUS",
+      isMemberProduct: true,
+      originCityLabel: "Toraja",
       revenueModel: "TRADING_MARGIN",
       commissionRate: 0.09,
       producerId: produsenKopi.id,
-      regionalUnitId: unitSumut.id,
+      regionalUnitId: hq.id,
       imageUrl: "/images/products/green-bean-toraja.jpg",
       discountPercent: 0,
       isPromo: false,
@@ -692,47 +1010,171 @@ async function main() {
     },
   });
 
-  await prisma.product.create({
+  // 7. Jasa Milik Anggota (5 Kategori Lengkap + 1 Menunggu Verifikasi Izin)
+  const svcTravel = await prisma.memberService.create({
     data: {
-      sku: "KDR-SBL-006",
-      name: "Sambal Roa Asap Manado Premium 200g",
-      category: "OLAHAN_UMKM",
+      code: "SVC-TRV-001",
+      title: "Wisata Bandung 2 Hari (Rombongan Anggota)",
+      category: "TRAVEL",
       description:
-        "Olahan ikan roa asap khas Sulawesi Utara dari UMKM anggota terverifikasi P-IRT & Halal. Tanpa pengawet sintetis.",
-      unit: "Jar 200g",
-      retailPrice: 52000,
-      wholesalePrice: 42000,
-      minWholesaleQty: 15,
-      hppEstimate: 34000,
-      stock: 210,
-      qcStatus: "LOLOS_QC",
-      revenueModel: "MARKETING_COMMISSION",
+        "Paket wisata keluarga & studi banding UMKM Bandung 2 hari 1 malam termasuk transportasi armada resmi dan pemandu wisata anggota.",
+      price: 650000,
+      priceLabel: "Rp 650.000 / orang",
+      storeTier: "PROVINSI",
       commissionRate: 0.1,
-      producerId: oza.id,
-      regionalUnitId: hq.id,
-      imageUrl: "/images/products/sambal-roa.jpg",
-      discountPercent: 20,
-      isPromo: true,
-      rating: 4.9,
-      soldCount: 519,
+      providerId: mitraLogistik.id,
+      regionalUnitId: provDki.id,
+      licenseType: "NIB & Izin Biro Perjalanan Wisata (BPW)",
+      licenseNumber: "NIB-0220194881203-BPW",
+      isPpiuVerified: false,
+      verificationStatus: "TERVERIFIKASI",
+      verificationNote: "Izin BPW dan armada wisata telah diperiksa Pengelola Kota & Provinsi.",
+      verifiedById: pengelolaKota.id,
+      verifiedAt: new Date("2026-11-10T09:00:00+07:00"),
     },
   });
 
-  // 2 Cart Items for Oza (matches mockup cart badge "2")
-  await prisma.cartItem.createMany({
-    data: [
-      { userId: oza.id, productId: prodKopi.id, quantity: 1 },
-      { userId: oza.id, productId: prodMadu.id, quantity: 1 },
-    ],
+  await prisma.memberService.create({
+    data: {
+      code: "SVC-UMR-002",
+      title: "Paket Umroh Mitra PPIU Berizin",
+      category: "UMROH",
+      description:
+        "Fasilitasi pendaftaran perjalanan ibadah Umroh khusus melalui mitra Penyelenggara Perjalanan Ibadah Umrah (PPIU) berizin resmi Kemenag RI. Koperasi hanya memasarkan dan mencatat.",
+      price: null,
+      priceLabel: "Sesuai paket mitra",
+      storeTier: "NASIONAL",
+      commissionRate: 0.05,
+      providerId: mitraLogistik.id,
+      regionalUnitId: hq.id,
+      licenseType: "Izin PPIU Kementerian Agama RI",
+      licenseNumber: "PPIU-KEMENAG-NO-842-2025",
+      isPpiuVerified: true,
+      verificationStatus: "TERVERIFIKASI",
+      verificationNote: "Terverifikasi PPIU aktif di sistem Kemenag RI. Wajib melalui alur Minta info & akad langsung dengan mitra PPIU.",
+      verifiedById: engeline.id,
+      verifiedAt: new Date("2026-11-12T10:00:00+07:00"),
+    },
   });
 
-  // 7. Orders across the 5-Stage Trade Control Workflow
+  await prisma.memberService.create({
+    data: {
+      code: "SVC-EO-003",
+      title: "Paket Bazar UMKM & Seminar Komunitas",
+      category: "EO",
+      description:
+        "Layanan Event Organizer anggota untuk penyelenggaraan bazar produk lokal, rapat anggota daerah, dan seminar pelatihan komunitas hingga 250 peserta.",
+      price: 2500000,
+      priceLabel: "Rp 2.500.000 / acara",
+      storeTier: "PROVINSI",
+      commissionRate: 0.1,
+      providerId: pemasokBeras.id,
+      regionalUnitId: provDki.id,
+      licenseType: "NIB & KBLI Jasa Penyelenggara Event (MICE)",
+      licenseNumber: "NIB-0220249918274-EO",
+      isPpiuVerified: false,
+      verificationStatus: "TERVERIFIKASI",
+      verificationNote: "Izin usaha EO dan portofolio acara komunitas terverifikasi.",
+      verifiedById: pengelolaKota.id,
+      verifiedAt: new Date("2026-11-15T11:00:00+07:00"),
+    },
+  });
+
+  await prisma.memberService.create({
+    data: {
+      code: "SVC-BMB-004",
+      title: "Les Persiapan Sekolah & Pelatihan Digital UMKM",
+      category: "BIMBEL",
+      description:
+        "Program bimbingan belajar anak anggota (SD/SMP/SMA) serta kelas intensif pembukuan & pemasaran digital bagi pelaku UMKM Cabang Jakarta Selatan.",
+      price: 350000,
+      priceLabel: "Rp 350.000 / bulan",
+      storeTier: "KOTA",
+      commissionRate: 0.1,
+      providerId: pengelolaKota.id,
+      regionalUnitId: kotaJaksel.id,
+      licenseType: "Izin Lembaga Kursus & Pelatihan (LKP)",
+      licenseNumber: "LKP-JKS-2025-0194",
+      isPpiuVerified: false,
+      verificationStatus: "TERVERIFIKASI",
+      verificationNote: "Izin LKP dan kualifikasi pengajar telah diperiksa Pengelola Kota.",
+      verifiedById: pengelolaKota.id,
+      verifiedAt: new Date("2026-11-18T14:00:00+07:00"),
+    },
+  });
+
+  await prisma.memberService.create({
+    data: {
+      code: "SVC-LNY-005",
+      title: "Jasa Desain Kemasan UMKM & Servis Peralatan",
+      category: "LAINNYA",
+      description:
+        "Desain label kemasan standar P-IRT/Halal serta layanan perawatan berkala mesin sealer & peralatan produksi UMKM anggota.",
+      price: 250000,
+      priceLabel: "Rp 250.000 / paket",
+      storeTier: "KOTA",
+      commissionRate: 0.1,
+      providerId: oza.id,
+      regionalUnitId: kotaJaksel.id,
+      licenseType: "NIB Usaha Mikro Jasa Desain & Teknis",
+      licenseNumber: "NIB-0220261109482-UMK",
+      isPpiuVerified: false,
+      verificationStatus: "TERVERIFIKASI",
+      verificationNote: "Terverifikasi oleh Pengelola Kota Jakarta Selatan.",
+      verifiedById: pengelolaKota.id,
+      verifiedAt: new Date("2026-11-20T15:30:00+07:00"),
+    },
+  });
+
+  // 1 Jasa Menunggu Verifikasi Izin agar Pengelola Kota bisa menguji alur verifikasi!
+  await prisma.memberService.create({
+    data: {
+      code: "SVC-LNY-006",
+      title: "Jasa Fotografi Katalog Produk UMKM Jakarta Selatan",
+      category: "LAINNYA",
+      description:
+        "Pemotretan studio mini untuk 10 SKU produk UMKM anggota agar memenuhi standar tampilan Toko Kota hingga Toko Nasional.",
+      price: 300000,
+      priceLabel: "Rp 300.000 / 10 SKU",
+      storeTier: "KOTA",
+      commissionRate: 0.1,
+      providerId: oza.id,
+      regionalUnitId: kotaJaksel.id,
+      licenseType: "NIB Jasa Fotografi Komersial",
+      licenseNumber: "NIB-0220268844102-FTO",
+      isPpiuVerified: false,
+      verificationStatus: "MENUNGGU_VERIFIKASI",
+    },
+  });
+
+  // Sample ServiceOrder for Demo 3 progression
+  await prisma.serviceOrder.create({
+    data: {
+      orderCode: "JSA-001",
+      serviceId: svcTravel.id,
+      buyerId: oza.id,
+      providerId: mitraLogistik.id,
+      regionalUnitId: provDki.id,
+      amount: 650000,
+      commissionAmount: 65000,
+      providerNetAmount: 585000,
+      notes: "Studi banding UMKM & wisata keluarga 1 peserta (Sabtu-Minggu).",
+      isInquiryOnly: false,
+      status: "KONFIRMASI",
+      recordedViaKtaQr: true,
+    },
+  });
+
+  // 8. Orders across 5-Stage Trade Control Workflow & 3 Regional Store Tiers
   const order1 = await prisma.order.create({
     data: {
       orderNumber: "PO-KDR-2026-0104",
       buyerId: oza.id,
       buyerLabel: "Oza Hotama (Anggota UMKM)",
-      regionalUnitId: hq.id,
+      regionalUnitId: kotaJaksel.id,
+      storeTier: "PROVINSI",
+      cooperationScheme: "BELI_PUTUS",
+      recordedViaKtaQr: true,
       channel: "B2C_ANGGOTA",
       revenueModel: "TRADING_MARGIN",
       subtotal: 224000,
@@ -743,7 +1185,7 @@ async function main() {
       currentStage: "SHIPMENT_POD",
       paymentStatus: "LUNAS",
       paymentMethod: "VA_MANDIRI",
-      dueDate: new Date("2026-07-25T00:00:00+07:00"),
+      dueDate: new Date("2026-12-28T00:00:00+07:00"),
       logisticsPartnerId: mitraLogistik.id,
       waybillNumber: "SJ-KDR-2026-0104",
       shipmentStatus: "DALAM_PENGIRIMAN",
@@ -791,13 +1233,14 @@ async function main() {
     },
   });
 
-  // Active Logistics Shipment starting at Step 1 (MENUNGGU_JEMPUT) so Logistics can step through 1 -> 2 -> 3 -> 4!
   await prisma.order.create({
     data: {
       orderNumber: "PO-KDR-2026-0106",
       buyerId: oza.id,
       buyerLabel: "Koperasi Mitra UMKM Depok (B2B)",
-      regionalUnitId: unitJabar.id,
+      regionalUnitId: provJabar.id,
+      storeTier: "NASIONAL",
+      cooperationScheme: "BELI_PUTUS",
       channel: "B2B_KONSOLIDASI",
       revenueModel: "TRADING_MARGIN",
       subtotal: 1360000,
@@ -808,7 +1251,7 @@ async function main() {
       currentStage: "SHIPMENT_POD",
       paymentStatus: "LUNAS",
       paymentMethod: "VA_BCA",
-      dueDate: new Date("2026-08-05T00:00:00+07:00"),
+      dueDate: new Date("2027-01-05T00:00:00+07:00"),
       logisticsPartnerId: mitraLogistik.id,
       waybillNumber: "SJ-KDR-2026-0106",
       shipmentStatus: "MENUNGGU_JEMPUT",
@@ -856,30 +1299,31 @@ async function main() {
     },
   });
 
-  // Order at Stage 1 (PO) ready for Admin Stage 1 -> 2 QC Verification + Photo test
   await prisma.order.create({
     data: {
       orderNumber: "PO-KDR-2026-0107",
       buyerId: oza.id,
       buyerLabel: "Oza Hotama (Anggota UMKM)",
-      regionalUnitId: hq.id,
+      regionalUnitId: kotaJaksel.id,
+      storeTier: "KOTA",
+      cooperationScheme: "TITIP_JUAL",
       channel: "B2C_ANGGOTA",
       revenueModel: "MARKETING_COMMISSION",
       subtotal: 405000,
-      hppTotal: 276000,
-      distributionCost: 18000,
+      hppTotal: 324000,
+      distributionCost: 0,
       marginAmount: 40500,
-      totalAmount: 423000,
+      totalAmount: 405000,
       currentStage: "PO",
       paymentStatus: "LUNAS",
       paymentMethod: "QRIS",
-      dueDate: new Date("2026-08-12T00:00:00+07:00"),
+      dueDate: new Date("2027-01-12T00:00:00+07:00"),
       logisticsPartnerId: mitraLogistik.id,
       waybillNumber: "SJ-KDR-2026-0107",
       shipmentStatus: "MENUNGGU_JEMPUT",
-      shippingAddress: "Jl. Tebet Raya No. 44, Jakarta Selatan, DKI Jakarta",
+      shippingAddress: "Ambil di Toko Kota Jakarta Selatan — Jl. Tebet Raya No. 44",
       items: {
-        create: [{ productId: prodMadu.id, quantity: 3, unitPrice: 135000, hppUnit: 92000 }],
+        create: [{ productId: prodMadu.id, quantity: 3, unitPrice: 135000, hppUnit: 108000 }],
       },
       stageControls: {
         create: [
@@ -899,63 +1343,12 @@ async function main() {
 
   await prisma.order.create({
     data: {
-      orderNumber: "PO-KDR-2026-0105",
-      buyerId: pemasokBeras.id,
-      buyerLabel: "Koperasi Konsumen Mitra Bandung (B2B)",
-      regionalUnitId: unitJabar.id,
-      channel: "B2B_KONSOLIDASI",
-      revenueModel: "TRADING_MARGIN",
-      subtotal: 19200000,
-      hppTotal: 16800000,
-      distributionCost: 650000,
-      marginAmount: 1750000,
-      totalAmount: 19850000,
-      currentStage: "QC_RECEIPT",
-      paymentStatus: "BELUM_LUNAS",
-      paymentMethod: "TRANSFER_BANK",
-      dueDate: new Date("2026-08-10T00:00:00+07:00"),
-      logisticsPartnerId: mitraLogistik.id,
-      waybillNumber: "SJ-KDR-2026-0105",
-      shipmentStatus: "MENUNGGU_JEMPUT",
-      shippingAddress: "Gudang Distribusi Bandung Timur, Jl. Soekarno Hatta No. 510, Bandung",
-      items: {
-        create: [{ productId: prodBeras.id, quantity: 200, unitPrice: 96000, hppUnit: 84000 }],
-      },
-      stageControls: {
-        create: [
-          {
-            stage: "PO",
-            status: "COMPLETED",
-            actorId: engeline.id,
-            actorRole: "PENGURUS_PUSAT",
-            notes: "Konsolidasi PO B2B 1 ton Beras Organik Pandan Wangi.",
-            evidenceType: "PO_TERKONFIRMASI",
-            evidenceRef: "PO-KDR-2026-0105",
-          },
-          {
-            stage: "QC_RECEIPT",
-            status: "COMPLETED",
-            actorId: jermiaKeuangan.id,
-            actorRole: "KEPALA_DIREKTORAT",
-            notes: "QC Gudang Cianjur: 200 karung lolos uji kadar air 11.8% & segel karung utuh.",
-            qcPassedQty: 200,
-            qcRejectedQty: 0,
-            evidenceType: "BERITA_ACARA_QC",
-            evidenceRef: "BA-QC-2026-0105",
-            evidencePhotoUrl: "/images/products/beras-cianjur.jpg",
-            evidencePhotoName: "qc-beras-0105.jpg",
-          },
-        ],
-      },
-    },
-  });
-
-  await prisma.order.create({
-    data: {
       orderNumber: "PO-KDR-2026-0098",
       buyerId: oza.id,
       buyerLabel: "Roastery Nusantara Jakarta (B2B)",
-      regionalUnitId: unitSumut.id,
+      regionalUnitId: hq.id,
+      storeTier: "NASIONAL",
+      cooperationScheme: "TITIP_JUAL",
       channel: "B2B_KONSOLIDASI",
       revenueModel: "MARKETING_COMMISSION",
       subtotal: 6600000,
@@ -966,14 +1359,14 @@ async function main() {
       currentStage: "INVOICE_AGING",
       paymentStatus: "JATUH_TEMPO",
       paymentMethod: "VA_BCA",
-      dueDate: new Date("2026-06-05T00:00:00+07:00"), // >30 days aging for KPI test!
+      dueDate: new Date("2026-11-15T00:00:00+07:00"),
       logisticsPartnerId: mitraLogistik.id,
       waybillNumber: "SJ-KDR-2026-0098",
       shipmentStatus: "TERKIRIM",
       shippingAddress: "Jl. Kemang Selatan VIII No. 12, Jakarta Selatan",
       podReceiverName: "Raka Pratama (Kepala Gudang)",
       podNotes: "Diterima lengkap 5 karung tanpa kerusakan kemasan.",
-      podDeliveredAt: new Date("2026-05-20T14:20:00+07:00"),
+      podDeliveredAt: new Date("2026-11-01T14:20:00+07:00"),
       podSignatureCode: "POD-SIG-9821A",
       podPhotoUrl: "/images/products/kopi-gayo.jpg",
       podPhotoName: "pod-kopi-0098.jpg",
@@ -1020,117 +1413,55 @@ async function main() {
     },
   });
 
-  await prisma.order.create({
+  // 9. Force Majeure Claim Sample + Founder Decision State (Slide 49)
+  await prisma.forceMajeureClaim.create({
     data: {
-      orderNumber: "PO-KDR-2026-0091",
-      buyerId: oza.id,
-      buyerLabel: "Oza Hotama (Anggota UMKM)",
-      regionalUnitId: hq.id,
-      channel: "B2C_ANGGOTA",
-      revenueModel: "TRADING_MARGIN",
-      subtotal: 85000,
-      hppTotal: 54000,
-      distributionCost: 12000,
-      marginAmount: 19000,
-      totalAmount: 97000,
-      currentStage: "RECONCILIATION",
-      paymentStatus: "LUNAS",
-      paymentMethod: "QRIS",
-      dueDate: new Date("2026-07-11T00:00:00+07:00"),
-      logisticsPartnerId: mitraLogistik.id,
-      waybillNumber: "SJ-KDR-2026-0091",
-      shipmentStatus: "TERKIRIM",
-      shippingAddress: "Jl. Tebet Raya No. 44, Jakarta Selatan",
-      podReceiverName: "Oza Hotama",
-      podNotes: "Barang diterima baik.",
-      podDeliveredAt: new Date("2026-07-11T17:45:00+07:00"),
-      podSignatureCode: "POD-SIG-9102K",
-      podPhotoUrl: "/images/products/kopi-gayo.jpg",
-      podPhotoName: "pod-kopi-0091.jpg",
-      items: {
-        create: [{ productId: prodKopi.id, quantity: 1, unitPrice: 85000, hppUnit: 54000 }],
-      },
-      stageControls: {
-        create: [
-          {
-            stage: "PO",
-            status: "COMPLETED",
-            actorId: engeline.id,
-            actorRole: "PENGURUS_PUSAT",
-            notes: "PO Anggota tercatat.",
-            evidenceType: "PO_TERKONFIRMASI",
-            evidenceRef: "PO-KDR-2026-0091",
-          },
-          {
-            stage: "QC_RECEIPT",
-            status: "COMPLETED",
-            actorId: jermiaKeuangan.id,
-            actorRole: "KEPALA_DIREKTORAT",
-            notes: "Lolos QC.",
-            qcPassedQty: 1,
-            qcRejectedQty: 0,
-            evidenceType: "BERITA_ACARA_QC",
-            evidenceRef: "BA-QC-2026-0091",
-            evidencePhotoUrl: "/images/products/kopi-gayo.jpg",
-            evidencePhotoName: "qc-0091.jpg",
-          },
-          {
-            stage: "SHIPMENT_POD",
-            status: "COMPLETED",
-            actorId: mitraLogistik.id,
-            actorRole: "MITRA_LOGISTIK",
-            notes: "Terkirim sesuai SLA.",
-            evidenceType: "POD_BUKTI_TERIMA",
-            evidenceRef: "POD-SIG-9102K",
-            evidencePhotoUrl: "/images/showcase-marketplace.jpg",
-            evidencePhotoName: "pod-0091.jpg",
-          },
-          {
-            stage: "INVOICE_AGING",
-            status: "COMPLETED",
-            actorId: jermiaKeuangan.id,
-            actorRole: "KEPALA_DIREKTORAT",
-            notes: "Pembayaran QRIS terverifikasi mutasi bank.",
-            evidenceType: "INVOICE_DAN_POD",
-            evidenceRef: "INV-KDR-2026-0091",
-            evidencePhotoUrl: "/images/promo-produk-lokal.jpg",
-            evidencePhotoName: "inv-0091.jpg",
-          },
-          {
-            stage: "RECONCILIATION",
-            status: "COMPLETED",
-            actorId: jermiaKeuangan.id,
-            actorRole: "KEPALA_DIREKTORAT",
-            notes: "Jurnal terbukukan & dana pemasok dilunasi.",
-            evidenceType: "BUKTI_PELUNASAN_PEMASOK",
-            evidenceRef: "TRF-KDR-2026-0091",
-            evidencePhotoUrl: "/images/promo-produk-lokal.jpg",
-            evidencePhotoName: "trf-0091.jpg",
-          },
-        ],
-      },
+      userId: produsenKopi.id,
+      claimType: "BENCANA_ALAM",
+      documentType: "Surat Keterangan Terdampak Banjir Kelurahan",
+      documentRef: "SK-BJR-2026-0412",
+      documentPhotoUrl: "/images/promo-panel-surya.jpg",
+      description:
+        "Gudang pengeringan kopi terdampak curah hujan ekstrem dan banjir lokal sehingga panen tertunda 2 bulan. Mengajukan penjadwalan ulang Simpanan Wajib.",
+      proposedRelief: "JADWAL_ULANG",
+      status: "DIAJUKAN",
     },
   });
 
-  // 8. Crowdfunding Projects (Modal Penyertaan PP No. 33/1998)
+  await prisma.founderDecisionState.create({
+    data: {
+      id: "singleton-founder-decisions",
+      financingOption: "BELUM_DIPUTUSKAN",
+      duesAgreed: false,
+      adminFeePurpose: "BELUM_DIPUTUSKAN",
+      regionalModel: "BELUM_DIPUTUSKAN",
+      pilotCity: "Jakarta Selatan",
+      arrearsRuleOption: "BELUM_DIPUTUSKAN",
+      meetingDate: "Desember 2026",
+      meetingPlace: "Kantor Pusat KODRATI — Jl. Sultan Agung No. 9, Jakarta Selatan",
+      chairperson: "Engeline Kawilarang",
+    },
+  });
+
+  // 10. Crowdfunding Projects (Modal Penyertaan PP No. 33/1998)
   const projSolar = await prisma.crowdfundingProject.create({
     data: {
       slug: "panel-surya-desa",
       title: "Proyek Energi Bersama Panel Surya Desa",
       sector: "Energi Bersih & Pertanian",
-      regionalUnitId: unitJabar.id,
+      regionalUnitId: provJabar.id,
       targetAmount: 500000000,
-      collectedAmount: 340000000, // 68% exact mockup!
+      collectedAmount: 340000000,
       minParticipation: 100000,
       tenorMonths: 24,
-      projectedYieldNote: "Bagi hasil berbasis kinerja riil penjualan listrik & efisiensi irigasi (non-fixed, estimasi indikatif 9%–13%/tahun)",
+      projectedYieldNote: "Bagi hasil berbasis kinerja riil penjualan listrik & efisiensi irigasi (bukan imbal hasil tetap)",
       riskLevel: "TERUKUR",
       feasibilitySummary:
-        "Studi kelayakan oleh Direktorat Investasi & Pengembangan Usaha menunjukkan penghematan biaya pompa irigasi 42% bagi 180 petani anggota di Garut & Cianjur dengan offtake koperasi daerah.",
-      progressNote: "Tahap 1 pengadaan modul surya 45 kWp selesai; instalasi inverter & gardu desa dijadwalkan Agustus 2026.",
+        "Studi kelayakan Direktorat Investasi menunjukkan penghematan biaya pompa irigasi 42% bagi 180 petani anggota di Garut & Cianjur dengan offtake koperasi.",
+      progressNote: "Tahap 1 pengadaan modul surya 45 kWp selesai; instalasi inverter & gardu desa sedang berjalan.",
       status: "OPEN",
       imageUrl: "/images/promo-panel-surya.jpg",
-      deadline: new Date("2026-09-30T23:59:59+07:00"),
+      deadline: new Date("2027-06-30T23:59:59+07:00"),
     },
   });
 
@@ -1139,19 +1470,19 @@ async function main() {
       slug: "agregasi-beras-jabar",
       title: "Penggilingan & Agregasi Beras Terpadu Jawa Barat",
       sector: "Pangan & Agribisnis",
-      regionalUnitId: unitJabar.id,
+      regionalUnitId: provJabar.id,
       targetAmount: 350000000,
-      collectedAmount: 262500000, // 75%
+      collectedAmount: 262500000,
       minParticipation: 250000,
       tenorMonths: 18,
-      projectedYieldNote: "Bagi hasil berbasis margin bersih perdagangan beras terverifikasi (non-fixed, laporan bulanan)",
+      projectedYieldNote: "Bagi hasil berbasis margin bersih perdagangan beras terverifikasi (bukan imbal hasil tetap)",
       riskLevel: "RENDAH",
       feasibilitySummary:
         "Kontrak pasok B2B telah terikat dengan 14 koperasi konsumen dan jaringan ritel daerah. Dilengkapi kontrol stok FIFO dan asuransi gudang.",
       progressNote: "Mesin rice milling unit kapasitas 2 ton/hari sedang kalibrasi di Hub Cianjur.",
       status: "OPEN",
       imageUrl: "/images/projects/penggilingan-beras.jpg",
-      deadline: new Date("2026-08-31T23:59:59+07:00"),
+      deadline: new Date("2027-05-31T23:59:59+07:00"),
     },
   });
 
@@ -1160,19 +1491,19 @@ async function main() {
       slug: "rumah-kemas-kopi-umkm",
       title: "Rumah Pengemasan Kopi Specialty UMKM Nusantara",
       sector: "Hilirisasi UMKM",
-      regionalUnitId: unitSumut.id,
+      regionalUnitId: hq.id,
       targetAmount: 250000000,
-      collectedAmount: 145000000, // 58%
+      collectedAmount: 145000000,
       minParticipation: 100000,
       tenorMonths: 12,
-      projectedYieldNote: "Bagi hasil dari biaya jasa pengemasan & margin ekspor kopi anggota (non-fixed)",
+      projectedYieldNote: "Bagi hasil dari biaya jasa pengemasan & margin ekspor kopi anggota (bukan imbal hasil tetap)",
       riskLevel: "MENENGAH",
       feasibilitySummary:
         "Meningkatkan nilai jual kopi petani Gayo & Toraja hingga 28% melalui standarisasi kemasan bervalve dan sertifikasi mutu pangan.",
       progressNote: "Perizinan P-IRT & Halal fasilitas kemas bersama dalam tahap verifikasi akhir.",
       status: "OPEN",
       imageUrl: "/images/projects/rumah-kemas-kopi.jpg",
-      deadline: new Date("2026-10-15T23:59:59+07:00"),
+      deadline: new Date("2027-07-15T23:59:59+07:00"),
     },
   });
 
@@ -1182,54 +1513,54 @@ async function main() {
       userId: oza.id,
       amount: 500000,
       agreementCode: "MP-2026-087-KDR",
-      agreedAt: new Date("2026-07-08T14:05:00+07:00"),
+      agreedAt: new Date("2026-11-08T14:05:00+07:00"),
       status: "TERCATAT",
     },
   });
 
-  // 9. Program & Kegiatan (Direktorat Pendidikan & E-Governance)
-  const progMarketing = await prisma.programEvent.create({
+  // 11. Program & Kegiatan + RAT
+  const progRat = await prisma.programEvent.create({
     data: {
-      title: "Pelatihan Digital Marketing UMKM",
-      category: "PELATIHAN",
-      dateLabel: "20 Juli 2026 • Online & Offline",
-      eventDate: new Date("2026-07-20T09:00:00+07:00"),
+      title: "Rapat Anggota Tahunan (RAT) — Penetapan SHU & Rencana Kerja 2027",
+      category: "RAT",
+      dateLabel: "18 Januari 2027 • Hybrid Nasional",
+      eventDate: new Date("2027-01-18T09:00:00+07:00"),
       mode: "Online & Offline",
-      location: "Aula Kantor Pusat KODRATI Jakarta Selatan & Zoom",
+      location: "Aula Kantor Pusat KODRATI Jakarta Selatan & Portal E-Governance",
+      directorate: "Pengurus Pusat & Pengawas Independen",
+      quota: 500,
+      registeredCount: 312,
+      pointsReward: 100,
+      imageUrl: "/images/programs/rapat-anggota.jpg",
+      description:
+        "Agenda tertinggi Koperasi Multi Pihak untuk pengesahan laporan pertanggungjawaban, penetapan porsi pembagian SHU tahun buku, serta pengesahan kota pilot.",
+    },
+  });
+
+  await prisma.programEvent.create({
+    data: {
+      title: "Pelatihan Digital Marketing & Kurasi Toko Kota UMKM",
+      category: "PELATIHAN",
+      dateLabel: "25 Januari 2027 • Online & Offline",
+      eventDate: new Date("2027-01-25T09:00:00+07:00"),
+      mode: "Online & Offline",
+      location: "Cabang Kota Jakarta Selatan & Zoom",
       directorate: "Direktorat Pendidikan (Achmad Rivai)",
       quota: 150,
       registeredCount: 112,
       pointsReward: 75,
       imageUrl: "/images/promo-digital-marketing.jpg",
       description:
-        "Pelatihan intensif strategi foto produk, katalogisasi Marketplace UMKM KODRATI, optimasi konten lokal, dan manajemen pesanan B2B/B2C.",
+        "Panduan praktis naik kelas produk UMKM dari Toko Kota menuju Toko Provinsi hingga Toko Nasional, termasuk standar kemasan dan skema titip jual.",
     },
   });
 
   await prisma.programEvent.create({
     data: {
-      title: "Rapat Kelompok Pihak D — Pengolah & UMKM (Pemilihan Utusan RAT)",
-      category: "RAPAT_KELOMPOK",
-      dateLabel: "28 Juli 2026 • Hybrid Nasional",
-      eventDate: new Date("2026-07-28T13:30:00+07:00"),
-      mode: "Online & Offline",
-      location: "Portal E-Governance KODRATI & 3 Unit Daerah",
-      directorate: "Direktorat Keanggotaan, SDM & Layanan (Rita Nopita)",
-      quota: 300,
-      registeredCount: 198,
-      pointsReward: 100,
-      imageUrl: "/images/programs/rapat-anggota.jpg",
-      description:
-        "Agenda resmi berjenjang Koperasi Multi Pihak untuk menghimpun aspirasi kelompok UMKM serta menetapkan mandat utusan menuju Rapat Anggota Paripurna.",
-    },
-  });
-
-  await prisma.programEvent.create({
-    data: {
-      title: "Workshop Standarisasi Mutu QC & Kemasan Ekspor",
+      title: "Workshop Standarisasi Mutu QC & Verifikasi Izin Jasa Anggota",
       category: "WEBINAR",
-      dateLabel: "4 Agustus 2026 • Online",
-      eventDate: new Date("2026-08-04T10:00:00+07:00"),
+      dateLabel: "4 Februari 2027 • Online",
+      eventDate: new Date("2027-02-04T10:00:00+07:00"),
       mode: "Online",
       location: "Zoom Webinar KODRATI Academy",
       directorate: "Direktorat Usaha / Pusat Laba (Julisa Syari Natanegara)",
@@ -1238,39 +1569,39 @@ async function main() {
       pointsReward: 60,
       imageUrl: "/images/programs/workshop-qc.jpg",
       description:
-        "Panduan praktis pemenuhan standar penerimaan gudang, sertifikasi P-IRT/Halal, dan penetapan HPP agar produk anggota kompetitif di pasar nasional.",
+        "Pelatihan kelengkapan P-IRT/Halal untuk titip produk UMKM dan pemeriksaan izin usaha jasa (Travel, EO, Bimbel, serta kemitraan PPIU berizin untuk Umroh).",
     },
   });
 
   await prisma.eventRegistration.create({
     data: {
-      eventId: progMarketing.id,
+      eventId: progRat.id,
       userId: engeline.id,
-      ticketCode: "TKT-KDR-2026-0001",
+      ticketCode: "TKT-KDR-2027-0001",
       attended: false,
     },
   });
 
-  // 10. Governance E-Voting Proposals (RAT & Kelompok Pihak)
+  // 12. Governance E-Voting Proposals
   const prop1 = await prisma.governanceProposal.create({
     data: {
-      title: "Pengesahan Alokasi SHU Tahun Buku 2026 (40% Jasa Usaha, 25% Jasa Modal, 20% Cadangan)",
+      title: "Pengesahan Alokasi SHU Tahun Buku (40% Jasa Usaha, 25% Jasa Modal, 20% Cadangan)",
       level: "RAT_PARIPURNA",
       summary:
-        "Usulan proporsi pembagian Sisa Hasil Usaha yang memprioritaskan partisipasi aktif transaksi anggota di Marketplace dan agregasi komoditas.",
+        "Usulan proporsi pembagian Sisa Hasil Usaha yang memprioritaskan transaksi aktif anggota di Toko 3 Tingkat dan Jasa Milik Anggota.",
       status: "AKTIF",
-      closesAt: new Date("2026-08-15T23:59:59+07:00"),
+      closesAt: new Date("2027-02-15T23:59:59+07:00"),
     },
   });
 
   await prisma.governanceProposal.create({
     data: {
-      title: "Mandat Utusan Kelompok D (Pengolah & UMKM) untuk Pengadaan Rumah Kemas Bersama",
+      title: "Mandat Utusan Kelompok D (Pengolah & UMKM) untuk Standar Kurasi Toko Kota Pilot",
       level: "KELOMPOK_PIHAK",
       summary:
-        "Penetapan 3 utusan perwakilan Kelompok D dan persetujuan prinsip penggunaan Modal Penyertaan untuk fasilitas pengemasan higienis.",
+        "Penetapan 3 utusan perwakilan Kelompok D dan mekanisme pendampingan perbaikan bagi produk UMKM yang belum lolos kurasi awal.",
       status: "AKTIF",
-      closesAt: new Date("2026-07-30T23:59:59+07:00"),
+      closesAt: new Date("2027-01-30T23:59:59+07:00"),
     },
   });
 
@@ -1283,7 +1614,7 @@ async function main() {
     },
   });
 
-  // 11. SPI / Pengawas Data: 6 Risks, COI Declarations, Audit Findings, Audit Logs
+  // 13. SPI / Pengawas Data: 6 Risks, COI Declarations, Audit Findings
   await prisma.riskItem.createMany({
     data: [
       {
@@ -1300,55 +1631,55 @@ async function main() {
       {
         code: "RSK-02",
         category: "STOK",
-        title: "Plafon & Kadaluarsa Stok Komoditas Pangan",
+        title: "Keseimbangan Skema Titip Jual vs Beli Putus",
         severity: "RENDAH",
-        indicator: "Perputaran stok rata-rata 14 hari (target < 21 hari)",
-        threshold: "Stok mengendap > 30 hari tidak melebihi 8%",
-        mitigation: "Sistem FEFO/FIFO dan pemeriksaan QC berkala pada Unit Daerah.",
+        indicator: "Mayoritas produk tahap awal menggunakan skema Titip Jual (komisi) agar kas aman",
+        threshold: "Stok beli putus mengendap > 30 hari tidak melebihi 8%",
+        mitigation: "Prioritaskan Titip Jual di Toko Kota; Beli Putus hanya untuk komoditas laris terukur.",
         ownerDir: "Direktorat Usaha / Pusat Laba",
         status: "TERKENDALI",
       },
       {
         code: "RSK-03",
         category: "PINJAMAN_MITRA",
-        title: "Rasio Beban Pinjaman Mitra vs Modal Sendiri",
-        severity: "RENDAH",
-        indicator: "Rasio Pinjaman/Modal Sendiri 0,60x (DSCR 2,1x)",
-        threshold: "Maksimal 1,5x Modal Sendiri; DSCR minimal 1,5x",
-        mitigation: "Pemisahan rekening pembayaran pinjaman & verifikasi kontrak offtake sebelum penarikan fasilitas.",
-        ownerDir: "Direktorat Keuangan & Operasi",
-        status: "TERKENDALI",
+        title: "Kepatuhan Pembiayaan Tier (Bukan KSP) & Rasio Jaminan 2–5%",
+        severity: "SEDANG",
+        indicator: "Jaminan Gold (Rp1jt/Rp50jt = 2%) & Platinum (Rp5jt/Rp100jt = 5%) menunggu keputusan rapat",
+        threshold: "Nol persetujuan pinjaman langsung di aplikasi KODRATI; wajib via mitra/KSP berizin",
+        mitigation: "Penilaian kelayakan tetap di mitra/KSP berizin dan penanda jelas menunggu keputusan rapat pendiri.",
+        ownerDir: "Direktorat Kerjasama, Risiko & Legal",
+        status: "PANTAU",
       },
       {
         code: "RSK-04",
         category: "KONFLIK_KEPENTINGAN",
-        title: "Transaksi Pihak Berelasi & Konflik Kepentingan Pengurus",
+        title: "Pemisahan Garis Komando Koperasi vs Mitra Pembina (DPP/DPD/DPC)",
         severity: "SEDANG",
-        indicator: "100% pengurus & kepala direktorat telah mengisi deklarasi 2026",
-        threshold: "Wajib deklarasi tertulis & persetujuan independen Pengawas",
-        mitigation: "Register COI terbuka untuk SPI dan wajib abstain pada pemungutan suara terkait.",
+        indicator: "100% hak mutasi kas & aset terkunci di Garis Komando Koperasi",
+        threshold: "Mitra Pembina (DPP/DPD/DPC) nol akses transaksi rekening & persetujuan operasional",
+        mitigation: "RBAC ketat membatasi peran Pembina hanya untuk pembinaan, sosialisasi, dan pendataan UMKM.",
         ownerDir: "Direktorat Kerjasama, Risiko & Legal",
         status: "TERKENDALI",
       },
       {
         code: "RSK-05",
         category: "KEPATUHAN_IZIN",
-        title: "Kepatuhan Badan Hukum Multi Pihak, OSS/NIB/KBLI & PMSE",
+        title: "Verifikasi Izin Jasa Anggota (Khususnya Umroh PPIU Berizin)",
         severity: "RENDAH",
-        indicator: "NIB & KBLI Pemasaran aktif; pengecualian USP & PJP terpenuhi",
-        threshold: "Zero pelanggaran regulasi Permenkop 8/2021 & Permendag 19/2026",
-        mitigation: "Review legal berkala kuartalan dan pemisahan pembukuan 3 instrumen modal.",
-        ownerDir: "Direktorat Kerjasama, Risiko & Legal",
+        indicator: "Seluruh jasa tayang lolos cek izin Pengelola Kota; Umroh wajib mitra PPIU berizin",
+        threshold: "Zero jasa tak berizin & zero checkout Umroh non-PPIU",
+        mitigation: "Validasi sistem menolak publikasi Umroh jika isPpiuVerified tidak aktif; CTA dibatasi ke Minta info.",
+        ownerDir: "Direktorat Usaha / Pusat Laba",
         status: "TERKENDALI",
       },
       {
         code: "RSK-06",
         category: "KEAMANAN_PDP",
-        title: "Pelindungan Data Pribadi Anggota (UU No. 27/2022)",
+        title: "Keamanan QR e-KTA Non-PII & Pelindungan Data Pribadi (UU PDP 27/2022)",
         severity: "RENDAH",
-        indicator: "100% persetujuan PDP tercatat; NIK/NPWP/rekening termasking",
-        threshold: "Zero insiden kebocoran data; SLA respon hak subjek data ≤ 3x24 jam",
-        mitigation: "RBAC ketat, audit log immutable, dan kanal pengaduan PDP aktif di Portal Anggota.",
+        indicator: "QR e-KTA 100% menggunakan token acak non-PII; detail dibuka via server terautentikasi",
+        threshold: "Zero PII plaintext pada QR; audit log immutable untuk setiap verifikasi",
+        mitigation: "Enkripsi sesi, RBAC petugas verifikasi QR, dan pencatatan AuditLog setiap scan & klaim kahar.",
         ownerDir: "Direktorat Teknologi & Produk",
         status: "TERKENDALI",
       },
@@ -1359,9 +1690,9 @@ async function main() {
     data: [
       {
         userId: engeline.id,
-        roleTitle: "Ketua Pengurus Pusat",
+        roleTitle: "Ketua Pengurus Pusat & Pengelola Nasional",
         relatedParty: "Tidak ada afiliasi pemasok langsung (Nihil)",
-        description: "Deklarasi tahunan kepatuhan bebas konflik kepentingan pengadaan komoditas 2026.",
+        description: "Deklarasi tahunan kepatuhan bebas konflik kepentingan & pemisahan garis komando koperasi.",
         mitigation: "Pemisahan tugas persetujuan akhir keuangan dengan Bendahara & Direktur Keuangan.",
         status: "TERVERIFIKASI_SPI",
       },
@@ -1384,90 +1715,98 @@ async function main() {
         directorate: "Direktorat Keuangan & Operasi",
         severity: "MAYOR",
         description:
-          "Invoice senilai Rp 6.820.000 telah melewati tanggal jatuh tempo 5 Juni 2026 tanpa surat peringatan kedua otomatis.",
+          "Invoice senilai Rp 6.820.000 telah melewati tanggal jatuh tempo tanpa surat peringatan kedua otomatis.",
         capaPlan:
-          "Aktifkan pengingat penagihan H-7, H+1, dan H+14 serta konfirmasi jadwal bayar dengan Roastery Nusantara sebelum 25 Juli 2026.",
+          "Aktifkan pengingat penagihan H-7, H+1, dan H+14 serta konfirmasi jadwal bayar dengan Roastery Nusantara.",
         status: "PROSES_CAPA",
         reportedTo: "Pengawas Independen (S. Suparmaji)",
-        dueDate: new Date("2026-07-25T00:00:00+07:00"),
+        dueDate: new Date("2027-01-25T00:00:00+07:00"),
       },
       {
         code: "SPI-2026-005",
-        title: "Standarisasi Lampiran Foto Berita Acara QC di Unit Daerah Jawa Barat",
+        title: "Evaluasi Proporsi Pemasaran Produk Anggota vs Belanja Umum di Toko Kota Pilot",
         directorate: "Direktorat Usaha / Pusat Laba",
         severity: "MINOR",
         description:
-          "Dua penerimaan stok beras belum menyertakan catatan hasil pengukuran kadar air secara numerik pada catatan QC.",
+          "Sesuai prinsip Koperasi Pemasaran, toko wajib mengutamakan pemasaran produk anggota agar tidak menyimpang menjadi koperasi konsumen.",
         capaPlan:
-          "Wajibkan kolom kadar air & jumlah lolos/retur pada formulir Tahap 2 Penerimaan & QC.",
+          "Pantau rasio produk anggota vs pelengkap bulanan di Toko Kota Jakarta Selatan dan laporkan ke RAT.",
         status: "TERBUKA",
         reportedTo: "Pengawas Independen (S. Suparmaji)",
-        dueDate: new Date("2026-08-05T00:00:00+07:00"),
+        dueDate: new Date("2027-02-05T00:00:00+07:00"),
       },
     ],
   });
 
-  // 12. Notifications (3 unread for Oza — exact mockup badge "3")
+  // 14. Notifications & Messages
   await prisma.notification.createMany({
     data: [
       {
         userId: oza.id,
-        title: "Simpanan Wajib Juli 2026 Tercatat",
-        body: "Setoran Rp 250.000 melalui VA Mandiri telah masuk ke pembukuan Modal Sendiri (+50 Poin).",
+        title: "Simpanan Wajib Tahun Pertama Lengkap (Rp 145.000)",
+        body: "Simpanan Pokok Rp 25.000 + Simpanan Wajib 12 bulan Rp 120.000 tercatat sebagai Modal Sendiri Anda.",
         category: "SIMPANAN",
         link: "/simpanan",
         isRead: false,
       },
       {
         userId: oza.id,
-        title: "Pesanan PO-KDR-2026-0104 Dalam Pengiriman",
-        body: "Mitra Logistik Nusantara sedang mengantarkan 2 karung Beras Organik Pandan Wangi.",
+        title: "2 Produk UMKM Anda Menunggu Kurasi Pengelola Kota",
+        body: "Keripik Singkong 200g & Kue Kering 250g sedang diperiksa oleh Cabang Kota Jakarta Selatan.",
         category: "MARKETPLACE",
-        link: "/marketplace",
+        link: "/marketplace?tab=titip",
         isRead: false,
       },
       {
         userId: oza.id,
-        title: "Update Proyek Panel Surya Desa (68% Terpenuhi)",
-        body: "Tahap pengadaan modul surya 45 kWp selesai. Lihat laporan progres terbaru.",
-        category: "CROWDFUNDING",
-        link: "/crowdfunding",
+        title: "Agenda RAT 2027 & Penetapan SHU Dibuka",
+        body: "Perkiraan SHU tahun berjalan Anda Rp 250.000 (angka contoh). Berikan suara pada E-Governance RAT.",
+        category: "PROGRAM",
+        link: "/shu",
         isRead: false,
       },
     ],
   });
 
-  // 13. Messages (1 unread for Oza — exact mockup badge "1")
   await prisma.message.create({
     data: {
-      senderId: engeline.id,
+      senderId: pengelolaKota.id,
       recipientId: oza.id,
-      subject: "Undangan Pelatihan Digital Marketing UMKM & Rapat Kelompok D",
-      body: "Halo Oza, terima kasih atas kontribusi aktif Anda di Kelompok D (Pengolah & UMKM). Jangan lupa mendaftar Pelatihan Digital Marketing pada 20 Juli 2026 dan memberikan suara pada E-Governance RAT.",
+      subject: "Selamat Datang di Toko Kota Pilot Jakarta Selatan",
+      body: "Halo Oza, produk titip jual Anda Madu Hutan Sumbawa 500ml dan Sambal Roa Asap 200g sudah tampil di Toko Kota Jakarta Selatan. Setiap transaksi belanja atau pesanan jasa anggota otomatis menambah Jasa Usaha SHU Anda.",
       isRead: false,
     },
   });
 
-  // 14. Initial Immutable Audit Trail entries
+  // 15. Initial Immutable Audit Trail
   await prisma.auditLog.createMany({
     data: [
       {
+        actorId: pengelolaKota.id,
+        actorName: "Rina Wulandari",
+        actorRole: "PENGELOLA_KOTA",
+        action: "CURATE_PRODUCT_APPROVE_KOTA",
+        entityType: "Product",
+        entityId: prodMadu.id,
+        afterJson: JSON.stringify({ sku: prodMadu.sku, storeTier: "KOTA", curationStatus: "LOLOS_KOTA" }),
+      },
+      {
+        actorId: pengelolaKota.id,
+        actorName: "Rina Wulandari",
+        actorRole: "PENGELOLA_KOTA",
+        action: "CURATE_PRODUCT_APPROVE_KOTA",
+        entityType: "Product",
+        entityId: prodSambal.id,
+        afterJson: JSON.stringify({ sku: prodSambal.sku, storeTier: "KOTA", curationStatus: "LOLOS_KOTA" }),
+      },
+      {
         actorId: engeline.id,
         actorName: "Engeline Kawilarang",
-        actorRole: "PENGURUS_PUSAT",
+        actorRole: "PENGELOLA_NASIONAL",
         action: "APPROVE_PO_CONSOLIDATION",
         entityType: "Order",
         entityId: order1.id,
         afterJson: JSON.stringify({ orderNumber: "PO-KDR-2026-0104", stage: "PO", totalAmount: 242000 }),
-      },
-      {
-        actorId: jermiaKeuangan.id,
-        actorName: "Jermia Eka Leksana",
-        actorRole: "KEPALA_DIREKTORAT",
-        action: "VERIFY_QC_RECEIPT",
-        entityType: "Order",
-        entityId: order1.id,
-        afterJson: JSON.stringify({ orderNumber: "PO-KDR-2026-0104", stage: "QC_RECEIPT", qcPassedQty: 2 }),
       },
       {
         actorId: suparmaji.id,
@@ -1481,7 +1820,7 @@ async function main() {
     ],
   });
 
-  console.log("Seed Koperasi Digital KODRATI selesai dengan sukses!");
+  console.log("Seed Koperasi Pemasaran Multi Pihak KODRATI selesai dengan sukses!");
 }
 
 main()

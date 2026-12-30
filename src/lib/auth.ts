@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { prisma } from "./prisma";
 
 const SESSION_COOKIE = "kodrati_session";
@@ -14,6 +14,11 @@ export interface SessionPayload {
 
 function sign(data: string): string {
   return createHmac("sha256", SECRET).update(data).digest("base64url");
+}
+
+/** Generate cryptographically random opaque QR token without any PII (UU PDP No. 27/2022). */
+export function generateOpaqueQrToken(): string {
+  return `KDRQ-${randomBytes(16).toString("hex")}`;
 }
 
 export function encodeSession(payload: SessionPayload): string {
@@ -60,18 +65,18 @@ export async function getSessionUser() {
         where: { id: userId },
         include: {
           memberProfile: { include: { regionalUnit: true } },
-          roles: true,
+          roles: { include: { regionalUnit: true } },
         },
       })
     : null;
 
-  // Fallback to default seeded demo user Oza Hotama for seamless first-visit client showcase
+  // Fallback to default seeded demo user Oza Hotama
   if (!user) {
     user = await prisma.user.findUnique({
       where: { email: "oza.hotama@kodrati.id" },
       include: {
         memberProfile: { include: { regionalUnit: true } },
-        roles: true,
+        roles: { include: { regionalUnit: true } },
       },
     });
     activePortal = "anggota";
@@ -93,7 +98,14 @@ export function getAllowedPortals(roleCodes: string[]): PortalId[] {
   const portals = new Set<PortalId>(["anggota"]);
   if (
     roleCodes.some((r) =>
-      ["PENGURUS_PUSAT", "KEPALA_DIREKTORAT", "UNIT_DAERAH", "PEMBINA"].includes(r)
+      [
+        "PENGELOLA_KOTA",
+        "PENGELOLA_PROVINSI",
+        "PENGELOLA_NASIONAL",
+        "PENGURUS_PUSAT",
+        "KEPALA_DIREKTORAT",
+        "PEMBINA",
+      ].includes(r)
     )
   ) {
     portals.add("admin");
@@ -101,7 +113,7 @@ export function getAllowedPortals(roleCodes: string[]): PortalId[] {
   if (roleCodes.some((r) => ["PENGAWAS", "SPI", "PEMBINA"].includes(r))) {
     portals.add("spi");
   }
-  if (roleCodes.some((r) => ["MITRA_LOGISTIK", "PENGURUS_PUSAT"].includes(r))) {
+  if (roleCodes.some((r) => ["MITRA_LOGISTIK", "PENGURUS_PUSAT", "PENGELOLA_NASIONAL"].includes(r))) {
     portals.add("logistik");
   }
   return Array.from(portals);
@@ -111,11 +123,39 @@ export function canAccessPortal(roleCodes: string[], portal: PortalId): boolean 
   return getAllowedPortals(roleCodes).includes(portal);
 }
 
-/** Pembina / Penasihat has read-only strategic access, NEVER operational mutation rights. */
+/**
+ * Only Cooperative Command Line roles may execute operational mutations.
+ * Mitra Pembina (DPP/DPD/DPC), Pengawas, and SPI NEVER have operational mutation rights.
+ */
 export function canExecuteAdminMutation(roleCodes: string[]): boolean {
   return roleCodes.some((r) =>
-    ["PENGURUS_PUSAT", "KEPALA_DIREKTORAT", "UNIT_DAERAH"].includes(r)
+    [
+      "PENGELOLA_KOTA",
+      "PENGELOLA_PROVINSI",
+      "PENGELOLA_NASIONAL",
+      "PENGURUS_PUSAT",
+      "KEPALA_DIREKTORAT",
+    ].includes(r)
   );
+}
+
+/** Only authorized store officers & regional managers may resolve e-KTA opaque QR tokens. */
+export function canVerifyKtaQr(roleCodes: string[]): boolean {
+  return canExecuteAdminMutation(roleCodes);
+}
+
+/** Determine default regional manager view level from roles. */
+export function getRegionalManagerLevel(roleCodes: string[]): "kota" | "provinsi" | "nasional" {
+  if (roleCodes.includes("PENGELOLA_NASIONAL") || roleCodes.includes("PENGURUS_PUSAT")) {
+    return "nasional";
+  }
+  if (roleCodes.includes("PENGELOLA_PROVINSI")) {
+    return "provinsi";
+  }
+  if (roleCodes.includes("PENGELOLA_KOTA")) {
+    return "kota";
+  }
+  return "nasional";
 }
 
 /** Only independent Pengawas & SPI can issue or update SPI audit findings (not Pembina or Pengurus). */

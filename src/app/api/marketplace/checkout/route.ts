@@ -3,13 +3,20 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, recordAuditLog } from "@/lib/auth";
-import { computeTierProgress, getEffectiveRetailPrice } from "@/lib/domain";
+import {
+  buildStoreOrderLedgerEntries,
+  calculateSHUEstimate,
+  getEffectiveRetailPrice,
+  SHU_BASELINE_EXAMPLE,
+  validateDoubleEntry,
+} from "@/lib/domain";
 
 const checkoutSchema = z.object({
   idempotencyKey: z.string().min(6),
-  shippingAddress: z.string().min(10, "Alamat pengiriman minimal 10 karakter"),
-  paymentMethod: z.enum(["VA_BCA", "VA_MANDIRI", "QRIS", "TABUNGAN_ANGGOTA"]),
+  shippingAddress: z.string().trim().min(6, "Alamat pengambilan/pengiriman minimal 6 karakter"),
+  paymentMethod: z.enum(["VA_BCA", "VA_MANDIRI", "VA_BRI", "QRIS"]).default("QRIS"),
   channel: z.enum(["B2C_ANGGOTA", "B2B_KONSOLIDASI"]).default("B2C_ANGGOTA"),
+  recordedViaKtaQr: z.boolean().default(false),
 });
 
 export async function POST(req: Request) {
@@ -28,7 +35,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // True idempotency check BEFORE inspecting cart (so retries after cart clear return cleanly)
+    // True idempotency check BEFORE inspecting cart
     const existingTx = await prisma.savingsTransaction.findUnique({
       where: { idempotencyKey: parsed.data.idempotencyKey },
     });
@@ -54,9 +61,9 @@ export async function POST(req: Request) {
     }
 
     for (const item of cartItems) {
-      if (item.product.qcStatus !== "LOLOS_QC") {
+      if (!["LOLOS_KOTA", "TAMPIL_PROVINSI", "TAMPIL_NASIONAL"].includes(item.product.curationStatus)) {
         return NextResponse.json(
-          { error: `Produk ${item.product.name} belum lolos kurasi QC KODRATI.` },
+          { error: `Produk ${item.product.name} belum lolos kurasi Toko KODRATI.` },
           { status: 400 }
         );
       }
@@ -81,48 +88,58 @@ export async function POST(req: Request) {
       (sum, p) => sum + p.item.product.hppEstimate * p.item.quantity,
       0
     );
-    const distributionCost = 18000;
-    const totalAmount = subtotal + distributionCost;
-    const revenueModel = cartItems[0]?.product.revenueModel || "TRADING_MARGIN";
-    const marginAmount =
-      revenueModel === "MARKETING_COMMISSION"
-        ? Math.round(subtotal * (cartItems[0]?.product.commissionRate ?? 0.1))
-        : Math.max(0, subtotal - hppTotal);
-    const pointsEarned = Math.max(25, Math.floor(subtotal / 2000));
 
-    // Check voluntary savings balance if paying from Tabungan Anggota
-    let voluntaryAccount = null;
-    if (parsed.data.paymentMethod === "TABUNGAN_ANGGOTA") {
-      voluntaryAccount = await prisma.savingsAccount.findFirst({
-        where: { userId: session.user.id, accountType: "TABUNGAN_ANGGOTA" },
-      });
-      if (!voluntaryAccount || voluntaryAccount.balance < totalAmount) {
-        return NextResponse.json(
-          {
-            error:
-              "Saldo Tabungan Anggota tidak mencukupi untuk pembayaran ini. Silakan pilih VA Bank atau QRIS.",
-          },
-          { status: 400 }
-        );
-      }
-    }
+    const primaryProduct = cartItems[0].product;
+    const storeTier = (primaryProduct.storeTier || "KOTA") as "KOTA" | "PROVINSI" | "NASIONAL";
+    const cooperationScheme = (primaryProduct.cooperationScheme || "TITIP_JUAL") as
+      | "TITIP_JUAL"
+      | "BELI_PUTUS";
+    const revenueModel =
+      cooperationScheme === "BELI_PUTUS" ? "TRADING_MARGIN" : "MARKETING_COMMISSION";
+
+    // Toko Kota mendukung ambil di tempat (gratis ongkir); Provinsi/Nasional estimasi kirim Rp 18.000
+    const distributionCost = storeTier === "KOTA" ? 0 : 18000;
+    const totalAmount = subtotal + distributionCost;
+    const commissionAmount = Math.round(subtotal * (primaryProduct.commissionRate ?? 0.1));
+    const marginAmount =
+      cooperationScheme === "TITIP_JUAL" ? commissionAmount : Math.max(0, subtotal - hppTotal);
+    const pointsEarned = Math.max(20, Math.floor(subtotal / 2500));
 
     const logisticsPartner = await prisma.user.findUnique({
       where: { email: "logistik.nusantara@kodrati.id" },
     });
 
-    const uniqueSuffix = randomUUID().slice(0, 6).toUpperCase();
-    const orderNumber = `PO-KDR-2026-${uniqueSuffix}`;
-    const waybillNumber = `SJ-KDR-2026-${uniqueSuffix}`;
+    // Sequential readable order number PSN-001, PSN-002... (matches Demo 1!)
+    const psnCount = await prisma.order.count({
+      where: { orderNumber: { startsWith: "PSN-" } },
+    });
+    const orderNumber = `PSN-${String(psnCount + 1).padStart(3, "0")}`;
+    const waybillNumber = `SJ-${orderNumber}-${randomUUID().slice(0, 4).toUpperCase()}`;
     const txGroupId = `JRN-ORD-${randomUUID().slice(0, 8).toUpperCase()}`;
 
-    const createdOrder = await prisma.$transaction(async (tx) => {
+    const ledgerEntries = buildStoreOrderLedgerEntries({
+      orderNumber,
+      cooperationScheme,
+      totalAmount,
+      commissionAmount,
+      hppTotal,
+      paymentMethod: parsed.data.paymentMethod,
+    });
+    const ledgerCheck = validateDoubleEntry(ledgerEntries);
+    if (!ledgerCheck.valid) {
+      return NextResponse.json({ error: ledgerCheck.error }, { status: 500 });
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
       const order = await tx.order.create({
         data: {
           orderNumber,
           buyerId: session.user.id,
           buyerLabel: `${session.user.fullName} (${parsed.data.channel === "B2B_KONSOLIDASI" ? "B2B" : "Anggota"})`,
           regionalUnitId: session.user.memberProfile!.regionalUnitId,
+          storeTier,
+          cooperationScheme,
+          recordedViaKtaQr: parsed.data.recordedViaKtaQr,
           channel: parsed.data.channel,
           revenueModel,
           subtotal,
@@ -152,7 +169,7 @@ export async function POST(req: Request) {
               status: "COMPLETED",
               actorId: session.user.id,
               actorRole: session.roleCodes[0] ?? "ANGGOTA",
-              notes: `Pesanan Marketplace ${orderNumber} dibuat melalui ${parsed.data.paymentMethod}. Menunggu Tahap 2 Penerimaan & QC.`,
+              notes: `Pesanan Toko ${storeTier} (${orderNumber}) dibuat via ${parsed.data.paymentMethod} (${cooperationScheme === "TITIP_JUAL" ? "Titip Jual" : "Beli Putus"}).`,
             },
           },
         },
@@ -165,94 +182,79 @@ export async function POST(req: Request) {
         });
       }
 
-      if (voluntaryAccount) {
-        await tx.savingsAccount.update({
-          where: { id: voluntaryAccount.id },
-          data: { balance: voluntaryAccount.balance - totalAmount },
-        });
-      }
-
       await tx.savingsTransaction.create({
         data: {
           idempotencyKey: parsed.data.idempotencyKey,
           userId: session.user.id,
-          accountId: voluntaryAccount?.id ?? null,
-          txType: "MARKETPLACE",
+          accountId: null,
+          txType: "BELANJA_TOKO",
           direction: "DEBIT",
           amount: totalAmount,
           pointsDelta: pointsEarned,
-          balanceBefore: voluntaryAccount?.balance ?? 0,
-          balanceAfter: voluntaryAccount ? voluntaryAccount.balance - totalAmount : 0,
-          paymentChannel:
-            parsed.data.paymentMethod === "TABUNGAN_ANGGOTA"
-              ? "INTERNAL_POS"
-              : parsed.data.paymentMethod,
+          balanceBefore: 0,
+          balanceAfter: 0,
+          paymentChannel: parsed.data.paymentMethod,
           referenceCode: orderNumber,
           status: "BERHASIL",
-          title: `Pembelian Produk UMKM (${cartItems.length} item)`,
-          description: `Pesanan ${orderNumber} — ${cartItems.map((i) => i.product.name).join(", ")}`,
+          title: `Belanja Toko ${storeTier} (${cartItems.length} item)`,
+          description: `Pesanan ${orderNumber} — ${cartItems.map((i) => i.product.name).join(", ")}. Tercatat pada Jasa Usaha SHU.`,
         },
       });
 
-      // Double-entry ledger: debit 2102 (Member Voluntary Liability) for internal savings settlement, 1101 (Cash/PG) for external PG
-      const isInternalSavings = parsed.data.paymentMethod === "TABUNGAN_ANGGOTA";
       await tx.ledgerEntry.createMany({
-        data: [
-          {
-            txGroupId,
-            accountCode: isInternalSavings ? "2102" : "1101",
-            accountName: isInternalSavings
-              ? "Kewajiban Pos Tabungan Anggota (Pembayaran Internal)"
-              : `Kas Penerimaan Marketplace (${parsed.data.paymentMethod})`,
-            capitalInstrument: "OPERASIONAL",
-            debit: totalAmount,
-            credit: 0,
-            memo: `Order ${orderNumber}`,
-          },
-          {
-            txGroupId,
-            accountCode: revenueModel === "TRADING_MARGIN" ? "4101" : "4102",
-            accountName:
-              revenueModel === "TRADING_MARGIN"
-                ? "Pendapatan Perdagangan Komoditas & UMKM"
-                : "Pendapatan Komisi Pemasaran Digital",
-            capitalInstrument: "OPERASIONAL",
-            debit: 0,
-            credit: totalAmount,
-            memo: `Order ${orderNumber}`,
-          },
-        ],
+        data: ledgerEntries.map((e) => ({ ...e, txGroupId })),
       });
 
-      // Award Poin Investasi
-      const freshProfile = await tx.memberProfile.findUnique({
+      // Increment annualTransactionVolume so Member SHU updates in REAL-TIME!
+      const updatedProfile = await tx.memberProfile.update({
         where: { userId: session.user.id },
+        data: {
+          annualTransactionVolume: { increment: subtotal },
+          pointsBalance: { increment: pointsEarned },
+        },
       });
-      if (freshProfile) {
-        const nextPoints = freshProfile.pointsBalance + pointsEarned;
-        const tier = computeTierProgress(nextPoints);
-        await tx.memberProfile.update({
-          where: { userId: session.user.id },
-          data: { pointsBalance: nextPoints, tierLevel: tier.currentTier },
-        });
-      }
 
       await tx.cartItem.deleteMany({ where: { userId: session.user.id } });
 
-      return order;
+      return { order, nextVolume: updatedProfile.annualTransactionVolume };
+    });
+
+    const modalAccounts = await prisma.savingsAccount.findMany({
+      where: { userId: session.user.id, capitalBucket: "MODAL_SENDIRI" },
+    });
+    const memberModalSendiri = modalAccounts.reduce((s, a) => s + a.balance, 0) || 145_000;
+    const newShuEstimate = calculateSHUEstimate({
+      memberModalSendiri,
+      totalKoperasiModalSendiri: SHU_BASELINE_EXAMPLE.totalKoperasiModalSendiri,
+      memberTransactionVolume: result.nextVolume,
+      totalKoperasiTransactionVolume: SHU_BASELINE_EXAMPLE.totalKoperasiTransactionVolume,
+      shuNetPool: SHU_BASELINE_EXAMPLE.shuNetPool,
     });
 
     await recordAuditLog({
       actorId: session.user.id,
       actorName: session.user.fullName,
       actorRole: session.roleCodes[0] ?? "ANGGOTA",
-      action: "MARKETPLACE_CHECKOUT_PO",
+      action: "STORE_CHECKOUT_PO",
       entityType: "Order",
-      entityId: createdOrder.id,
-      after: { orderNumber, totalAmount, revenueModel, pointsEarned },
+      entityId: result.order.id,
+      after: {
+        orderNumber,
+        storeTier,
+        cooperationScheme,
+        subtotal,
+        totalAmount,
+        newEstimatedSHU: newShuEstimate.totalEstimatedSHU,
+      },
     });
 
-    return NextResponse.json({ ok: true, deduplicated: false, order: createdOrder, pointsEarned });
+    return NextResponse.json({
+      ok: true,
+      deduplicated: false,
+      order: result.order,
+      pointsEarned,
+      newShuEstimate,
+    });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Checkout gagal diproses." },

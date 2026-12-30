@@ -8,16 +8,31 @@ export async function GET(req: Request) {
   const q = url.searchParams.get("q")?.trim() || "";
 
   if (q.length < 2) {
-    return NextResponse.json({ products: [], projects: [], programs: [], transactions: [] });
+    return NextResponse.json({
+      products: [],
+      services: [],
+      projects: [],
+      programs: [],
+      transactions: [],
+    });
   }
 
-  const [products, projects, programs, transactions] = await Promise.all([
+  const [products, services, projects, programs, transactions] = await Promise.all([
     prisma.product.findMany({
       where: {
+        curationStatus: { in: ["LOLOS_KOTA", "TAMPIL_PROVINSI", "TAMPIL_NASIONAL"] },
         OR: [{ name: { contains: q } }, { description: { contains: q } }, { category: { contains: q } }],
       },
       take: 5,
-      select: { id: true, name: true, retailPrice: true, category: true, stock: true },
+      select: { id: true, name: true, retailPrice: true, category: true, storeTier: true, stock: true },
+    }),
+    prisma.memberService.findMany({
+      where: {
+        verificationStatus: "TERVERIFIKASI",
+        OR: [{ title: { contains: q } }, { description: { contains: q } }, { category: { contains: q } }],
+      },
+      take: 4,
+      select: { id: true, title: true, category: true, priceLabel: true, storeTier: true },
     }),
     prisma.crowdfundingProject.findMany({
       where: {
@@ -46,5 +61,5 @@ export async function GET(req: Request) {
       : Promise.resolve([]),
   ]);
 
-  return NextResponse.json({ products, projects, programs, transactions });
+  return NextResponse.json({ products, services, projects, programs, transactions });
 }

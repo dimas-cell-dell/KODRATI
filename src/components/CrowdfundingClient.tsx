@@ -47,7 +47,6 @@ interface ProjectItem {
 
 interface CrowdfundingClientProps {
   projects: ProjectItem[];
-  voluntaryAccounts: { id: string; name: string; balance: number }[];
   myParticipations: {
     id: string;
     projectTitle: string;
@@ -61,7 +60,6 @@ interface CrowdfundingClientProps {
 
 export function CrowdfundingClient({
   projects,
-  voluntaryAccounts,
   myParticipations,
 }: CrowdfundingClientProps) {
   const router = useRouter();
@@ -69,7 +67,7 @@ export function CrowdfundingClient({
   const { reducedMotion } = useSpatialCapabilities();
 
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
-  const [accountId, setAccountId] = useState(voluntaryAccounts[0]?.id ?? "");
+  const [paymentChannel, setPaymentChannel] = useState<"VA_MANDIRI" | "VA_BCA" | "VA_BRI" | "QRIS">("VA_MANDIRI");
   const [amountInput, setAmountInput] = useState("250000");
   const [acceptedAgreement, setAcceptedAgreement] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +130,7 @@ export function CrowdfundingClient({
         body: JSON.stringify({
           idempotencyKey: `cf-${selectedProject.id}-${Date.now()}`,
           projectId: selectedProject.id,
-          accountId,
+          paymentChannel,
           amount,
           acceptedAgreement: true,
         }),
@@ -464,19 +462,18 @@ export function CrowdfundingClient({
 
                 <div>
                   <label htmlFor="cf-account" className="block text-xs font-bold text-slate-700">
-                    Sumber Dana (Pos Tabungan Anggota) *
+                    Kanal Pembayaran Escrow Proyek (Penyedia Berizin) *
                   </label>
                   <select
                     id="cf-account"
-                    value={accountId}
-                    onChange={(e) => setAccountId(e.target.value)}
+                    value={paymentChannel}
+                    onChange={(e) => setPaymentChannel(e.target.value as typeof paymentChannel)}
                     className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"
                   >
-                    {voluntaryAccounts.map((acc) => (
-                      <option key={acc.id} value={acc.id}>
-                        {acc.name} — Saldo: {formatRupiah(acc.balance)}
-                      </option>
-                    ))}
+                    <option value="VA_MANDIRI">Virtual Account Bank Mandiri</option>
+                    <option value="VA_BCA">Virtual Account Bank BCA</option>
+                    <option value="VA_BRI">Virtual Account Bank BRI</option>
+                    <option value="QRIS">QRIS Terverifikasi</option>
                   </select>
                 </div>
 

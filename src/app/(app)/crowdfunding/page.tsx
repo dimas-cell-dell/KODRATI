@@ -9,20 +9,13 @@ export default async function CrowdfundingPage() {
   const session = await getSessionUser();
   if (!session) return null;
 
-  const [projects, accounts, myParticipations] = await Promise.all([
+  const [projects, myParticipations] = await Promise.all([
     prisma.crowdfundingProject.findMany({
       include: {
         regionalUnit: { select: { name: true, province: true } },
         _count: { select: { participations: true } },
       },
       orderBy: { createdAt: "asc" },
-    }),
-    prisma.savingsAccount.findMany({
-      where: {
-        userId: session.user.id,
-        capitalBucket: "ALOKASI_SUKARELA_ANGGOTA",
-      },
-      orderBy: { balance: "desc" },
     }),
     prisma.projectParticipation.findMany({
       where: { userId: session.user.id },
@@ -51,11 +44,6 @@ export default async function CrowdfundingPage() {
         imageUrl: p.imageUrl,
         deadline: p.deadline.toISOString(),
         supportersCount: p._count.participations + 42,
-      }))}
-      voluntaryAccounts={accounts.map((a) => ({
-        id: a.id,
-        name: a.name,
-        balance: a.balance,
       }))}
       myParticipations={myParticipations.map((mp) => ({
         id: mp.id,

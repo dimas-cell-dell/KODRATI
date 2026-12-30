@@ -44,10 +44,27 @@ import {
 import { ExtrudedBar3DChart, ExtrudedBarDatum } from "./charts3d/ExtrudedBar3DChart";
 import { ExtrudedDonut3DChart, DonutSlice3D } from "./charts3d/ExtrudedDonut3DChart";
 import { Waterfall3DChart, WaterfallStep3D } from "./charts3d/Waterfall3DChart";
+import {
+  ForceMajeureClaimRow,
+  FounderDecisionRow,
+  RegionalManagementPanel,
+  RegionalProductRow,
+  RegionalServiceOrderRow,
+  RegionalServiceRow,
+} from "./RegionalManagementPanel";
 
 interface AdminPortalProps {
   actorName: string;
+  actorRoles: string[];
+  defaultRegionalLevel: "kota" | "provinsi" | "nasional";
+  initialTab?: "wilayah" | "tatakelola" | "kpi" | "workflow" | "modal" | "simulator" | "direktorat";
   stakeholderCounts?: Record<string, number>;
+  activeStoreOrdersCount: { kota: number; provinsi: number; nasional: number };
+  regionalProducts: RegionalProductRow[];
+  regionalServices: RegionalServiceRow[];
+  regionalServiceOrders: RegionalServiceOrderRow[];
+  forceMajeureClaims: ForceMajeureClaimRow[];
+  founderDecision: FounderDecisionRow;
   kpis: {
     activeMembers: number;
     tradingRevenue: number;
@@ -129,7 +146,16 @@ const NEXT_STAGE_MAP: Record<string, OrderStageKey | null> = {
 
 export function AdminPortalClient({
   actorName,
+  actorRoles,
+  defaultRegionalLevel,
+  initialTab,
   stakeholderCounts,
+  activeStoreOrdersCount,
+  regionalProducts,
+  regionalServices,
+  regionalServiceOrders,
+  forceMajeureClaims,
+  founderDecision,
   kpis,
   orders,
   capitalInstruments,
@@ -139,7 +165,9 @@ export function AdminPortalClient({
   const { pushToast } = useToast();
   const { reducedMotion } = useSpatialCapabilities();
 
-  const [tab, setTab] = useState<"kpi" | "workflow" | "modal" | "simulator" | "direktorat">("kpi");
+  const [tab, setTab] = useState<
+    "wilayah" | "tatakelola" | "kpi" | "workflow" | "modal" | "simulator" | "direktorat"
+  >(initialTab || "wilayah");
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [previewEvidence, setPreviewEvidence] = useState<EvidencePreviewItem | null>(null);
 
@@ -448,19 +476,21 @@ export function AdminPortalClient({
       <div className="flex flex-col gap-4">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            Portal Pengurus Pusat & 8 Direktorat KODRATI
+            Portal Pengelola Wilayah (Kota • Provinsi • Nasional) &amp; 8 Direktorat
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Pemantauan 5 KPI Eksekutif, 5 Tahap Kontrol Transaksi Perdagangan (Segregation of Duties), dan Pembukuan 3 Instrumen Modal Terpisah.
+            Kurasi produk UMKM 3 tingkat, verifikasi izin jasa anggota, kontrol 5 tahap transaksi, pembukuan 3 instrumen modal, dan 4 Keputusan Rapat Pendiri.
           </p>
         </div>
 
         <div
           role="tablist"
-          aria-label="Navigasi Portal Admin dan 8 Direktorat"
+          aria-label="Navigasi Portal Pengelola Wilayah dan 8 Direktorat"
           className="inline-flex flex-wrap gap-1 self-start rounded-2xl border border-slate-200 bg-white p-1 shadow-xs"
         >
           {[
+            { id: "wilayah" as const, label: "Pengelola Wilayah (3 Tingkat)" },
+            { id: "tatakelola" as const, label: "Tata Kelola & Rapat Pendiri" },
             { id: "kpi" as const, label: "5 KPI Eksekutif" },
             { id: "workflow" as const, label: `5 Tahap Kontrol (${orders.length})` },
             { id: "modal" as const, label: "3 Instrumen Modal" },
@@ -497,6 +527,36 @@ export function AdminPortalClient({
           })}
         </div>
       </div>
+
+      {/* TAB 0: PENGELOLA WILAYAH 3 TINGKAT (DEMO 3) */}
+      {tab === "wilayah" && (
+        <RegionalManagementPanel
+          mode="regional"
+          defaultLevel={defaultRegionalLevel}
+          actorRoles={actorRoles}
+          products={regionalProducts}
+          services={regionalServices}
+          serviceOrders={regionalServiceOrders}
+          claims={forceMajeureClaims}
+          founderDecision={founderDecision}
+          activeStoreOrdersCount={activeStoreOrdersCount}
+        />
+      )}
+
+      {/* TAB 0B: TATA KELOLA WILAYAH & 4 KEPUTUSAN RAPAT PENDIRI (SLIDE 49) */}
+      {tab === "tatakelola" && (
+        <RegionalManagementPanel
+          mode="governance"
+          defaultLevel={defaultRegionalLevel}
+          actorRoles={actorRoles}
+          products={regionalProducts}
+          services={regionalServices}
+          serviceOrders={regionalServiceOrders}
+          claims={forceMajeureClaims}
+          founderDecision={founderDecision}
+          activeStoreOrdersCount={activeStoreOrdersCount}
+        />
+      )}
 
       {/* TAB 1: 5 KPI PEMANTAUAN + 3D EXTRUDED CHARTS */}
       {tab === "kpi" && (

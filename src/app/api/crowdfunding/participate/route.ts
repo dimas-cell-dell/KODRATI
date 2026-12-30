@@ -3,12 +3,12 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { computeTierProgress, validateDoubleEntry } from "@/lib/domain";
+import { validateDoubleEntry } from "@/lib/domain";
 
 const participateSchema = z.object({
   idempotencyKey: z.string().min(6),
   projectId: z.string().min(1),
-  accountId: z.string().min(1),
+  paymentChannel: z.enum(["VA_MANDIRI", "VA_BCA", "VA_BRI", "QRIS"]).default("VA_MANDIRI"),
   amount: z.number().positive(),
   acceptedAgreement: z.literal(true, {
     errorMap: () => ({
@@ -33,7 +33,6 @@ export async function POST(req: Request) {
 
     const amount = Math.round(parsed.data.amount);
 
-    // Idempotency deduplication
     const existingTx = await prisma.savingsTransaction.findUnique({
       where: { idempotencyKey: parsed.data.idempotencyKey },
     });
@@ -46,12 +45,9 @@ export async function POST(req: Request) {
       });
     }
 
-    const [project, account] = await Promise.all([
-      prisma.crowdfundingProject.findUnique({ where: { id: parsed.data.projectId } }),
-      prisma.savingsAccount.findFirst({
-        where: { id: parsed.data.accountId, userId: session.user.id },
-      }),
-    ]);
+    const project = await prisma.crowdfundingProject.findUnique({
+      where: { id: parsed.data.projectId },
+    });
 
     if (!project) {
       return NextResponse.json({ error: "Proyek tidak ditemukan." }, { status: 404 });
@@ -85,32 +81,15 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    if (!account) {
-      return NextResponse.json({ error: "Rekening sumber dana tidak ditemukan." }, { status: 404 });
-    }
-    if (account.accountType === "SIMPANAN_POKOK" || account.accountType === "SIMPANAN_WAJIB") {
-      return NextResponse.json(
-        { error: "Modal Penyertaan harus bersumber dari pos simpanan sukarela, bukan Simpanan Pokok/Wajib." },
-        { status: 400 }
-      );
-    }
-    if (account.balance < amount) {
-      return NextResponse.json(
-        {
-          error: `Saldo pada ${account.name} tidak mencukupi (tersedia Rp ${new Intl.NumberFormat("id-ID").format(account.balance)}).`,
-        },
-        { status: 400 }
-      );
-    }
 
-    const agreementCode = `MP-2026-${randomUUID().slice(0, 6).toUpperCase()}`;
+    const agreementCode = `MP-2027-${randomUUID().slice(0, 6).toUpperCase()}`;
     const pointsAwarded = Math.min(500, Math.floor(amount / 5000));
     const txGroupId = `JRN-MP-${randomUUID().slice(0, 8).toUpperCase()}`;
 
     const ledgerEntries = [
       {
-        accountCode: "2102",
-        accountName: account.name,
+        accountCode: "1101",
+        accountName: `Kas Escrow Modal Penyertaan (${parsed.data.paymentChannel})`,
         capitalInstrument: "MODAL_PENYERTAAN" as const,
         debit: amount,
         credit: 0,
@@ -130,32 +109,23 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: check.error }, { status: 500 });
     }
 
-    // Single atomic transaction: debit account, record transaction, double-entry ledger, participation, project progress, capital instrument, points, and audit log
     await prisma.$transaction(async (tx) => {
-      const balanceBefore = account.balance;
-      const balanceAfter = balanceBefore - amount;
-
-      await tx.savingsAccount.update({
-        where: { id: account.id },
-        data: { balance: balanceAfter },
-      });
-
       await tx.savingsTransaction.create({
         data: {
           idempotencyKey: parsed.data.idempotencyKey,
           userId: session.user.id,
-          accountId: account.id,
+          accountId: null,
           txType: "CROWDFUNDING",
           direction: "DEBIT",
           amount,
           pointsDelta: pointsAwarded,
-          balanceBefore,
-          balanceAfter,
-          paymentChannel: "INTERNAL_POS",
+          balanceBefore: 0,
+          balanceAfter: 0,
+          paymentChannel: parsed.data.paymentChannel,
           referenceCode: agreementCode,
           status: "BERHASIL",
-          title: `Partisipasi Crowdfunding — ${project.title}`,
-          description: `Modal Penyertaan PP No. 33/1998 (${agreementCode}). Bagi hasil berbasis kinerja usaha (non-fixed).`,
+          title: `Modal Penyertaan — ${project.title}`,
+          description: `Perjanjian PP No. 33/1998 (${agreementCode}). Bagi hasil berbasis kinerja usaha nyata (bukan imbal hasil tetap).`,
         },
       });
 
@@ -182,7 +152,6 @@ export async function POST(req: Request) {
         },
       });
 
-      // Keep CapitalInstrument book (MODAL_PENYERTAAN) synchronized
       const mpInstrument = await tx.capitalInstrument.findFirst({
         where: { instrumentType: "MODAL_PENYERTAAN" },
       });
@@ -193,13 +162,10 @@ export async function POST(req: Request) {
         });
       }
 
-      const profile = await tx.memberProfile.findUnique({ where: { userId: session.user.id } });
-      if (profile && pointsAwarded > 0) {
-        const nextPoints = profile.pointsBalance + pointsAwarded;
-        const tier = computeTierProgress(nextPoints);
+      if (pointsAwarded > 0) {
         await tx.memberProfile.update({
           where: { userId: session.user.id },
-          data: { pointsBalance: nextPoints, tierLevel: tier.currentTier },
+          data: { pointsBalance: { increment: pointsAwarded } },
         });
       }
 

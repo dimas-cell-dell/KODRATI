@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 import { getSessionUser } from "./auth";
-import { STAKEHOLDER_GROUPS, StakeholderGroupKey } from "./domain";
+import { getMemberTier, STAKEHOLDER_GROUPS, StakeholderGroupKey } from "./domain";
 import type {
   ShellCartItem,
   ShellMessage,
@@ -36,16 +36,19 @@ export async function getAppShellData() {
   const profile = session.user.memberProfile;
   const groupKey = (profile?.stakeholderGroup || "PENGOLAH_UMKM") as StakeholderGroupKey;
   const groupInfo = STAKEHOLDER_GROUPS[groupKey] ?? STAKEHOLDER_GROUPS.PENGOLAH_UMKM;
+  const tierSpec = getMemberTier(profile?.tierLevel);
 
   const shellUser: ShellUser = {
     id: session.user.id,
     fullName: session.user.fullName,
     email: session.user.email,
     avatarInitials: session.user.avatarInitials,
-    memberNumber: profile?.memberNumber ?? "KK-2026-000000",
+    memberNumber: profile?.memberNumber ?? "KK-2027-000001",
     stakeholderShort: groupInfo.shortLabel,
-    regionalUnitName: profile?.regionalUnit?.name ?? "Kantor Pusat KODRATI",
-    tierLevel: profile?.tierLevel ?? "SILVER",
+    regionalUnitName: profile?.regionalUnit?.name ?? "Cabang Kota Jakarta Selatan",
+    regionalLevel: profile?.regionalUnit?.level ?? "KOTA",
+    tierLevel: tierSpec.code,
+    tierDisplayName: tierSpec.name,
     pointsBalance: profile?.pointsBalance ?? 0,
     roleCodes: session.roleCodes,
     activePortal: session.activePortal,
@@ -65,6 +68,8 @@ export async function getAppShellData() {
       unit: c.product.unit,
       stock: c.product.stock,
       imageUrl: c.product.imageUrl,
+      storeTier: c.product.storeTier,
+      cooperationScheme: c.product.cooperationScheme,
     },
   }));
 
