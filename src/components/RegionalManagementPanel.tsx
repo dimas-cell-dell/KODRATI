@@ -3,10 +3,8 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Building2,
   CheckCircle2,
   RotateCcw,
-  ArrowUpRight,
   ShieldCheck,
   BriefcaseBusiness,
   AlertTriangle,
@@ -670,132 +668,99 @@ export function RegionalManagementPanel({
   }
 
   // ============================================================================
-  // MODE: PENGELOLA WILAYAH 3 TINGKAT (DEMO 3: KOTA -> PROVINSI -> NASIONAL)
+  // MODE: PENGELOLA WILAYAH 3 TINGKAT (EXACT SLIDE 45: KOTA -> PROVINSI -> NASIONAL)
   // ============================================================================
+  const levelHeader =
+    level === "kota"
+      ? { title: "Pengelola Kota", desc: "Kurasi produk, layani anggota, jalankan toko kota." }
+      : level === "provinsi"
+        ? { title: "Pengelola Provinsi", desc: "Pilih produk antar-kota dan atur distribusi." }
+        : { title: "Pengelola Nasional", desc: "Kelola toko nasional, platform, dan pembukuan." };
+
   return (
-    <div className="space-y-6">
-      {/* 3-Tier Regional Manager Level Switcher */}
-      <div className="kodrati-card p-4">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-xs font-extrabold text-kodrati-navy">
-              Mode Operasional Pengelola Wilayah 3 Tingkat (Garis Komando Koperasi)
-            </p>
-            <p className="text-[11.5px] text-slate-600">
-              Kurasi produk UMKM naik bertahap: Kota (loloskan / kembalikan + catatan) → Provinsi → Nasional.
-            </p>
-          </div>
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
-            {[
-              { id: "kota" as const, label: "Pengelola Kota" },
-              { id: "provinsi" as const, label: "Pengelola Provinsi" },
-              { id: "nasional" as const, label: "Pengelola Nasional" },
-            ].map((lv) => (
-              <button
-                key={lv.id}
-                type="button"
-                onClick={() => setLevel(lv.id)}
-                className={`rounded-lg px-3 py-2 text-xs font-extrabold transition ${
-                  level === lv.id
-                    ? "bg-kodrati-navy text-white shadow-xs"
-                    : "text-slate-700 hover:bg-white/80"
-                }`}
-              >
-                {lv.label}
-              </button>
-            ))}
-          </div>
+    <div className="space-y-4">
+      {/* Compact 3-Tier Switcher + Level Header (Slide 45) */}
+      <div className="space-y-3">
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { id: "kota" as const, label: "Kota" },
+            { id: "provinsi" as const, label: "Provinsi" },
+            { id: "nasional" as const, label: "Nasional" },
+          ].map((lv) => (
+            <button
+              key={lv.id}
+              type="button"
+              onClick={() => setLevel(lv.id)}
+              className={`h-10 rounded-xl text-xs font-extrabold transition ${
+                level === lv.id
+                  ? "bg-kodrati-navy text-white shadow-xs"
+                  : "border border-slate-200 bg-white text-kodrati-navy hover:bg-slate-50"
+              }`}
+            >
+              {lv.label}
+            </button>
+          ))}
+        </div>
+
+        <div>
+          <h2 className="text-lg font-extrabold text-kodrati-navy">{levelHeader.title}</h2>
+          <p className="text-xs text-slate-600">{levelHeader.desc}</p>
         </div>
       </div>
 
       {/* ================= PENGELOLA KOTA ================= */}
       {level === "kota" && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="kodrati-card p-4">
-              <p className="text-xs font-semibold text-slate-500">Produk di Toko Kota</p>
+            <div className="kodrati-card p-3.5 sm:p-4">
+              <p className="text-[11px] font-semibold text-slate-500">Produk di Toko Kota</p>
               <p className="tabular-nums mt-1 text-2xl font-extrabold text-kodrati-navy">
                 {kotaProducts.length}
               </p>
             </div>
-            <div className="kodrati-card p-4">
-              <p className="text-xs font-semibold text-slate-500">Pesanan Berjalan (Kota)</p>
-              <p className="tabular-nums mt-1 text-2xl font-extrabold text-kodrati-blue">
+            <div className="kodrati-card p-3.5 sm:p-4">
+              <p className="text-[11px] font-semibold text-slate-500">Pesanan berjalan</p>
+              <p className="tabular-nums mt-1 text-2xl font-extrabold text-kodrati-navy">
                 {activeStoreOrdersCount.kota}
               </p>
             </div>
-            <div className="kodrati-card p-4">
-              <p className="text-xs font-semibold text-slate-500">Menunggu Kurasi UMKM</p>
+            <div className="kodrati-card p-3.5 sm:p-4">
+              <p className="text-[11px] font-semibold text-slate-500">Menunggu kurasi</p>
               <p className="tabular-nums mt-1 text-2xl font-extrabold text-kodrati-crimson">
                 {pendingCuration.length}
               </p>
             </div>
-            <div className="kodrati-card p-4">
-              <p className="text-xs font-semibold text-slate-500">Jasa Menunggu Verifikasi Izin</p>
+            <div className="kodrati-card p-3.5 sm:p-4">
+              <p className="text-[11px] font-semibold text-slate-500">Verifikasi izin jasa</p>
               <p className="tabular-nums mt-1 text-2xl font-extrabold text-amber-600">
                 {pendingServices.length}
               </p>
             </div>
           </div>
 
-          {/* Panel: Menunggu Kurasi */}
-          <section className="kodrati-card p-5">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <div>
-                <h2 className="text-base font-extrabold text-slate-900">
-                  Menunggu Kurasi Produk UMKM — Cabang Kota Jakarta Selatan ({pendingCuration.length})
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Produk yang lolos langsung tampil di Toko Kota; produk belum lolos wajib diberi catatan perbaikan.
-                </p>
-              </div>
-            </div>
+          {/* Panel: Menunggu Kurasi (Exact Slide 45 Card Style) */}
+          <section className="space-y-2.5">
+            <h3 className="text-sm font-extrabold text-kodrati-navy">
+              Menunggu kurasi ({pendingCuration.length})
+            </h3>
 
             {pendingCuration.length === 0 ? (
-              <p className="py-8 text-center text-xs text-slate-500">
-                Seluruh produk titipan anggota telah selesai dikurasi!
-              </p>
+              <div className="kodrati-card p-6 text-center text-xs text-slate-500">
+                Seluruh produk titipan anggota telah selesai dikurasi.
+              </div>
             ) : (
-              <div className="mt-4 space-y-3">
+              <div className="space-y-2.5">
                 {pendingCuration.map((p) => (
-                  <div key={p.id} className="rounded-xl border border-slate-200 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="tabular-nums text-[11px] font-bold text-slate-500">{p.sku}</span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                              p.curationStatus === "PERLU_PERBAIKAN"
-                                ? "bg-rose-100 text-kodrati-crimson"
-                                : "bg-amber-100 text-amber-900"
-                            }`}
-                          >
-                            {p.curationStatus.replaceAll("_", " ")}
-                          </span>
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                            {p.cooperationScheme === "TITIP_JUAL" ? "Titip Jual" : "Beli Putus"}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm font-extrabold text-slate-900">{p.name}</p>
-                        <p className="tabular-nums text-xs text-slate-600">
-                          {p.producerName} ({p.originCityLabel}) • {formatRupiah(p.retailPrice)} • Stok {p.stock}
+                  <div key={p.id} className="kodrati-card p-3.5 sm:p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-extrabold text-kodrati-navy">{p.name}</p>
+                        <p className="tabular-nums mt-0.5 truncate text-xs text-slate-500">
+                          {p.originCityLabel}, {formatRupiah(p.retailPrice)}
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={busyId === p.id}
-                          onClick={() => handleCurate(p.id, "APPROVE_KOTA")}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60"
-                        >
-                          {busyId === p.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                          )}
-                          Loloskan
-                        </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -805,10 +770,22 @@ export function RegionalManagementPanel({
                                 "Mohon perjelas label tanggal kedaluwarsa dan nomor P-IRT pada kemasan depan."
                             );
                           }}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-kodrati-crimson hover:bg-rose-100"
+                          title="Kembalikan dengan catatan perbaikan"
+                          className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
-                          Kembalikan + Catatan
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === p.id}
+                          onClick={() => handleCurate(p.id, "APPROVE_KOTA")}
+                          className="inline-flex h-9 items-center justify-center rounded-xl bg-kodrati-crimson px-3.5 text-xs font-extrabold text-white shadow-xs hover:bg-kodrati-crimson-hover disabled:opacity-60"
+                        >
+                          {busyId === p.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            "Loloskan"
+                          )}
                         </button>
                       </div>
                     </div>
@@ -816,7 +793,7 @@ export function RegionalManagementPanel({
                     {feedbackProductId === p.id && (
                       <div className="mt-3 space-y-2 rounded-xl border border-rose-200 bg-rose-50/50 p-3">
                         <label className="block text-xs font-bold text-rose-900">
-                          Catatan Perbaikan untuk Anggota UMKM (wajib ≥ 10 karakter):
+                          Catatan Perbaikan (wajib ≥ 10 karakter):
                         </label>
                         <textarea
                           rows={2}
@@ -838,7 +815,7 @@ export function RegionalManagementPanel({
                             onClick={() => handleCurate(p.id, "RETURN_FOR_REVISION", feedbackText)}
                             className="rounded-lg bg-kodrati-crimson px-3 py-1.5 text-xs font-extrabold text-white"
                           >
-                            Kirim Catatan Perbaikan
+                            Kirim Catatan
                           </button>
                         </div>
                       </div>
@@ -967,61 +944,47 @@ export function RegionalManagementPanel({
         </div>
       )}
 
-      {/* ================= PENGELOLA PROVINSI ================= */}
+      {/* ================= PENGELOLA PROVINSI (EXACT SLIDE 45) ================= */}
       {level === "provinsi" && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="kodrati-card p-4">
-              <p className="text-xs font-semibold text-slate-500">Produk di Toko Provinsi</p>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="kodrati-card p-3.5 sm:p-4">
+              <p className="text-[11px] font-semibold text-slate-500">Produk di Toko Provinsi</p>
               <p className="tabular-nums mt-1 text-2xl font-extrabold text-kodrati-navy">
                 {provinsiProducts.length}
               </p>
             </div>
-            <div className="kodrati-card p-4">
-              <p className="text-xs font-semibold text-slate-500">Pesanan Berjalan (Provinsi)</p>
-              <p className="tabular-nums mt-1 text-2xl font-extrabold text-kodrati-blue">
+            <div className="kodrati-card p-3.5 sm:p-4">
+              <p className="text-[11px] font-semibold text-slate-500">Pesanan berjalan</p>
+              <p className="tabular-nums mt-1 text-2xl font-extrabold text-kodrati-navy">
                 {activeStoreOrdersCount.provinsi}
-              </p>
-            </div>
-            <div className="kodrati-card p-4">
-              <p className="text-xs font-semibold text-slate-500">Usulan Naik Kelas dari Toko Kota</p>
-              <p className="tabular-nums mt-1 text-2xl font-extrabold text-emerald-700">
-                {kotaProducts.length}
               </p>
             </div>
           </div>
 
-          <section className="kodrati-card p-5">
-            <h2 className="text-base font-extrabold text-slate-900">
-              Usulan Produk dari Toko Kota → Naik ke Toko Provinsi ({kotaProducts.length})
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Pilih produk UMKM yang laris dan stoknya siap untuk distribusi antar-kota dan gudang wilayah Provinsi.
-            </p>
-            <div className="mt-4 space-y-3">
+          <section className="space-y-2.5">
+            <h3 className="text-sm font-extrabold text-kodrati-navy">
+              Usulan dari Toko Kota ({kotaProducts.length})
+            </h3>
+            <div className="space-y-2.5">
               {kotaProducts.map((p) => (
                 <div
                   key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4"
+                  className="kodrati-card flex items-center justify-between gap-3 p-3.5 sm:p-4"
                 >
-                  <div>
-                    <p className="text-sm font-extrabold text-slate-900">{p.name}</p>
-                    <p className="tabular-nums text-xs text-slate-600">
-                      {p.originCityLabel} • {p.producerName} • {formatRupiah(p.retailPrice)} • Stok {p.stock} • Terjual {p.soldCount}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-extrabold text-kodrati-navy">{p.name}</p>
+                    <p className="tabular-nums mt-0.5 truncate text-xs text-slate-500">
+                      {p.originCityLabel}, {formatRupiah(p.retailPrice)}
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={busyId === p.id}
                     onClick={() => handleCurate(p.id, "PROMOTE_PROVINSI")}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-kodrati-blue px-4 text-xs font-extrabold text-white hover:bg-kodrati-blue-hover disabled:opacity-60"
+                    className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl bg-kodrati-crimson px-3.5 text-xs font-extrabold text-white shadow-xs hover:bg-kodrati-crimson-hover disabled:opacity-60"
                   >
-                    {busyId === p.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    )}
-                    Tampilkan di Toko Provinsi
+                    {busyId === p.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Tampilkan"}
                   </button>
                 </div>
               ))}
@@ -1030,61 +993,47 @@ export function RegionalManagementPanel({
         </div>
       )}
 
-      {/* ================= PENGELOLA NASIONAL ================= */}
+      {/* ================= PENGELOLA NASIONAL (EXACT SLIDE 45) ================= */}
       {level === "nasional" && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="kodrati-card p-4">
-              <p className="text-xs font-semibold text-slate-500">Produk di Toko Nasional</p>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="kodrati-card p-3.5 sm:p-4">
+              <p className="text-[11px] font-semibold text-slate-500">Produk di Toko Nasional</p>
               <p className="tabular-nums mt-1 text-2xl font-extrabold text-kodrati-navy">
                 {nasionalProducts.length}
               </p>
             </div>
-            <div className="kodrati-card p-4">
-              <p className="text-xs font-semibold text-slate-500">Pesanan Berjalan (Nasional)</p>
-              <p className="tabular-nums mt-1 text-2xl font-extrabold text-kodrati-blue">
+            <div className="kodrati-card p-3.5 sm:p-4">
+              <p className="text-[11px] font-semibold text-slate-500">Pesanan berjalan</p>
+              <p className="tabular-nums mt-1 text-2xl font-extrabold text-kodrati-navy">
                 {activeStoreOrdersCount.nasional}
-              </p>
-            </div>
-            <div className="kodrati-card p-4">
-              <p className="text-xs font-semibold text-slate-500">Usulan dari Toko Provinsi</p>
-              <p className="tabular-nums mt-1 text-2xl font-extrabold text-kodrati-crimson">
-                {provinsiProducts.length}
               </p>
             </div>
           </div>
 
-          <section className="kodrati-card p-5">
-            <h2 className="text-base font-extrabold text-slate-900">
-              Usulan Produk dari Toko Provinsi → Naik ke Toko Nasional ({provinsiProducts.length})
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Produk berkapasitas pasok terbukti dinaikkan ke katalog digital Toko Nasional &amp; pembeli B2B.
-            </p>
-            <div className="mt-4 space-y-3">
+          <section className="space-y-2.5">
+            <h3 className="text-sm font-extrabold text-kodrati-navy">
+              Usulan dari Toko Provinsi ({provinsiProducts.length})
+            </h3>
+            <div className="space-y-2.5">
               {provinsiProducts.map((p) => (
                 <div
                   key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4"
+                  className="kodrati-card flex items-center justify-between gap-3 p-3.5 sm:p-4"
                 >
-                  <div>
-                    <p className="text-sm font-extrabold text-slate-900">{p.name}</p>
-                    <p className="tabular-nums text-xs text-slate-600">
-                      {p.originCityLabel} • {p.producerName} • {formatRupiah(p.retailPrice)} • Stok {p.stock} • Terjual {p.soldCount}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-extrabold text-kodrati-navy">{p.name}</p>
+                    <p className="tabular-nums mt-0.5 truncate text-xs text-slate-500">
+                      {p.originCityLabel}, {formatRupiah(p.retailPrice)}
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={busyId === p.id}
                     onClick={() => handleCurate(p.id, "PROMOTE_NASIONAL")}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-kodrati-navy px-4 text-xs font-extrabold text-white hover:bg-kodrati-navy-hover disabled:opacity-60"
+                    className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl bg-kodrati-crimson px-3.5 text-xs font-extrabold text-white shadow-xs hover:bg-kodrati-crimson-hover disabled:opacity-60"
                   >
-                    {busyId === p.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Building2 className="h-3.5 w-3.5" />
-                    )}
-                    Tampilkan di Toko Nasional
+                    {busyId === p.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Tampilkan"}
                   </button>
                 </div>
               ))}
@@ -1093,36 +1042,31 @@ export function RegionalManagementPanel({
         </div>
       )}
 
-      {/* Pesanan Jasa Berjalan (All Regional Tiers can advance step-by-step!) */}
-      <section className="kodrati-card p-5">
-        <h2 className="text-base font-extrabold text-slate-900">
-          Kontrol Pesanan Jasa Anggota ({serviceOrders.length})
-        </h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Majukan status pesanan jasa bertahap: Pesanan → Konfirmasi → Dikerjakan → Selesai → Bagi Hasil SHU.
-        </p>
-
-        <div className="mt-4 space-y-2.5">
+      {/* Pesanan (Exact Slide 45 Full-Width Navy Action Button Cards!) */}
+      <section className="space-y-2.5">
+        <h3 className="text-sm font-extrabold text-kodrati-navy">
+          Pesanan ({serviceOrders.length})
+        </h3>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {serviceOrders.map((so) => {
             const nextStatus = getNextServiceOrderStatus(so.status);
             return (
-              <div
-                key={so.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5 text-xs"
-              >
+              <div key={so.id} className="kodrati-card space-y-3 p-4 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="tabular-nums text-xs font-extrabold text-kodrati-navy">
+                    {so.orderCode}
+                  </span>
+                  <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10.5px] font-bold text-kodrati-blue">
+                    {so.status.replaceAll("_", " ")}
+                  </span>
+                </div>
                 <div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="tabular-nums font-extrabold text-kodrati-navy">{so.orderCode}</span>
-                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-kodrati-blue">
-                      {so.storeTier}
-                    </span>
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                      Status: {so.status.replaceAll("_", " ")}
-                    </span>
-                  </div>
-                  <p className="mt-1 font-bold text-slate-900">{so.serviceTitle}</p>
-                  <p className="text-[11px] text-slate-500">
-                    Pemesan: {so.buyerName} • Penyedia: {so.providerName} • {formatDateID(so.createdAt)}
+                  <p className="font-bold text-slate-800">
+                    {so.serviceTitle}
+                    {so.amount > 0 ? `, ${formatRupiah(so.amount)}` : ""}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    {so.buyerName} • {formatDateID(so.createdAt)}
                   </p>
                 </div>
 
@@ -1131,18 +1075,16 @@ export function RegionalManagementPanel({
                     type="button"
                     disabled={busyId === so.id}
                     onClick={() => handleAdvanceServiceOrder(so.id)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-kodrati-crimson px-3.5 text-xs font-extrabold text-white hover:bg-kodrati-crimson-hover disabled:opacity-60"
+                    className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-kodrati-navy text-xs font-extrabold text-white transition hover:bg-kodrati-navy-hover disabled:opacity-60"
                   >
-                    {busyId === so.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : null}
-                    Lanjut: {nextStatus.replaceAll("_", " ")}
+                    {busyId === so.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    Lanjut: {nextStatus.charAt(0) + nextStatus.slice(1).toLowerCase().replaceAll("_", " ")}
                   </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-extrabold text-emerald-800">
+                  <div className="flex h-9 items-center justify-center gap-1 rounded-xl bg-emerald-50 text-[11px] font-extrabold text-emerald-700">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Selesai &amp; Bagi Hasil SHU
-                  </span>
+                  </div>
                 )}
               </div>
             );

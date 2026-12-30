@@ -21,38 +21,31 @@ export default async function HomePage() {
     );
   }
 
-  const [accounts, recentTxs, storeOrders, serviceOrders, agendas, featuredProject] =
-    await Promise.all([
-      prisma.savingsAccount.findMany({
-        where: { userId: session.user.id },
-        orderBy: { createdAt: "asc" },
-      }),
-      prisma.savingsTransaction.findMany({
-        where: { userId: session.user.id },
-        include: { account: { select: { name: true } } },
-        orderBy: { createdAt: "desc" },
-        take: 6,
-      }),
-      prisma.order.findMany({
-        where: { buyerId: session.user.id },
-        include: { items: { include: { product: { select: { name: true } } } } },
-        orderBy: { createdAt: "desc" },
-        take: 4,
-      }),
-      prisma.serviceOrder.findMany({
-        where: { buyerId: session.user.id },
-        include: { service: { select: { title: true, storeTier: true } } },
-        orderBy: { createdAt: "desc" },
-        take: 4,
-      }),
-      prisma.programEvent.findMany({
-        orderBy: { eventDate: "asc" },
-        take: 4,
-      }),
-      prisma.crowdfundingProject.findFirst({
-        where: { slug: "panel-surya-desa" },
-      }),
-    ]);
+  const [accounts, storeOrders, serviceOrders, agendas, featuredProject] = await Promise.all([
+    prisma.savingsAccount.findMany({
+      where: { userId: session.user.id },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.order.findMany({
+      where: { buyerId: session.user.id },
+      include: { items: { include: { product: { select: { name: true } } } } },
+      orderBy: { createdAt: "desc" },
+      take: 4,
+    }),
+    prisma.serviceOrder.findMany({
+      where: { buyerId: session.user.id },
+      include: { service: { select: { title: true, storeTier: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 4,
+    }),
+    prisma.programEvent.findMany({
+      orderBy: { eventDate: "asc" },
+      take: 4,
+    }),
+    prisma.crowdfundingProject.findFirst({
+      where: { slug: "panel-surya-desa" },
+    }),
+  ]);
 
   const simpananPokok = accounts.find((a) => a.accountType === "SIMPANAN_POKOK")?.balance ?? 25000;
   const simpananWajib = accounts.find((a) => a.accountType === "SIMPANAN_WAJIB")?.balance ?? 120000;
@@ -62,7 +55,8 @@ export default async function HomePage() {
   const groupKey = (profile?.stakeholderGroup || "PENGOLAH_UMKM") as StakeholderGroupKey;
   const groupInfo = STAKEHOLDER_GROUPS[groupKey] ?? STAKEHOLDER_GROUPS.PENGOLAH_UMKM;
   const firstName = session.user.fullName.split(" ")[0] || session.user.fullName;
-  const annualVolume = profile?.annualTransactionVolume ?? SHU_BASELINE_EXAMPLE.defaultMemberTransactionVolume;
+  const annualVolume =
+    profile?.annualTransactionVolume ?? SHU_BASELINE_EXAMPLE.defaultMemberTransactionVolume;
 
   const shuCalc = calculateSHUEstimate({
     memberModalSendiri: totalSimpanan,
@@ -73,21 +67,26 @@ export default async function HomePage() {
   });
 
   const combinedOrders = [
-    ...storeOrders.map((o) => ({
-      id: o.id,
-      code: o.orderNumber,
-      kind: "TOKO" as const,
-      title: o.items.map((i) => `${i.product.name} (×${i.quantity})`).join(", "),
-      amount: o.totalAmount,
-      statusLabel: o.currentStage.replaceAll("_", " "),
-      storeTier: o.storeTier,
-      createdAt: o.createdAt.toISOString(),
-    })),
+    ...storeOrders.map((o) => {
+      const totalQty = o.items.reduce((acc, i) => acc + i.quantity, 0);
+      return {
+        id: o.id,
+        code: o.orderNumber,
+        kind: "TOKO" as const,
+        title: o.items.map((i) => `${i.product.name} (×${i.quantity})`).join(", "),
+        compactMeta: `${totalQty} barang, Toko ${o.storeTier.charAt(0) + o.storeTier.slice(1).toLowerCase()}`,
+        amount: o.totalAmount,
+        statusLabel: o.currentStage === "PO" ? "Pesanan" : o.currentStage.replaceAll("_", " "),
+        storeTier: o.storeTier,
+        createdAt: o.createdAt.toISOString(),
+      };
+    }),
     ...serviceOrders.map((s) => ({
       id: s.id,
       code: s.orderCode,
       kind: "JASA" as const,
       title: s.service.title,
+      compactMeta: s.service.title,
       amount: s.amount,
       statusLabel: s.isInquiryOnly ? "Minta Info" : s.status.replaceAll("_", " "),
       storeTier: s.service.storeTier,
@@ -127,20 +126,7 @@ export default async function HomePage() {
         category: a.category,
         dateLabel: a.dateLabel,
         location: a.location,
-      }))}
-      recentTransactions={recentTxs.map((t) => ({
-        id: t.id,
-        title: t.title,
-        description: t.description,
-        txType: t.txType,
-        direction: t.direction,
-        amount: t.amount,
-        pointsDelta: t.pointsDelta,
-        paymentChannel: t.paymentChannel,
-        referenceCode: t.referenceCode,
-        status: t.status,
-        createdAt: t.createdAt.toISOString(),
-        accountName: t.account?.name ?? null,
+        imageUrl: a.imageUrl,
       }))}
       featuredProject={
         featuredProject

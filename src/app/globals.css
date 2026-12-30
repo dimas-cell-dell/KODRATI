@@ -176,6 +176,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Clean Crisp Card Surface (Anti-AI-Slop) */
 .kodrati-card {
   background-color: var(--color-surface);

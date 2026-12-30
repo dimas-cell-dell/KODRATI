@@ -391,6 +391,18 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
     pathname.startsWith("/spi") ||
     pathname.startsWith("/logistik");
 
+  const mobilePortalLabel = pathname.startsWith("/admin")
+    ? user.roleCodes.includes("PENGELOLA_KOTA")
+      ? "Pengelola Kota"
+      : user.roleCodes.includes("PENGELOLA_PROVINSI")
+        ? "Pengelola Provinsi"
+        : "Pengelola Nasional"
+    : pathname.startsWith("/spi")
+      ? "Pengawas & SPI"
+      : pathname.startsWith("/logistik")
+        ? "Mitra Logistik"
+        : "Portal Anggota";
+
   const renderSidebarContent = (isMobile = false) => (
     <div className="flex h-full flex-col justify-between overflow-y-auto">
       <div>
@@ -532,19 +544,38 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
 
       {/* Main Content Area */}
       <div className="kodrati-drawer-depth-target flex min-w-0 flex-1 flex-col lg:pl-[244px]">
-        <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-1.5 border-b border-slate-200/85 bg-white/90 px-2.5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] backdrop-blur-xl sm:gap-3 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
+        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-kodrati-navy-hover bg-kodrati-navy px-3 text-white shadow-sm lg:h-16 lg:border-slate-200/85 lg:bg-white/90 lg:px-8 lg:text-slate-900 lg:shadow-[0_2px_12px_rgba(15,23,42,0.04)] lg:backdrop-blur-xl">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 lg:gap-3">
+            {/* Mobile Brand Header (Exact PDF Slides 43-46 Navy Topbar) */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Buka menu navigasi"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 lg:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
 
-            {/* Global Search Pill */}
-            <div className="relative min-w-0 flex-1 sm:max-w-md">
+            <Link href="/" className="flex min-w-0 items-center gap-2 lg:hidden">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white p-1 shadow-xs">
+                <img
+                  src="/images/logo-kodrati-mark.png"
+                  alt="KODRATI"
+                  className="h-full w-full object-contain"
+                />
+              </span>
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-xs font-extrabold tracking-wide text-white">
+                  KODRATI
+                </p>
+                <p className="truncate text-[10px] font-medium text-slate-300">
+                  {mobilePortalLabel}
+                </p>
+              </div>
+            </Link>
+
+            {/* Desktop Global Search Pill */}
+            <div className="relative hidden min-w-0 flex-1 sm:max-w-md lg:block">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400 sm:left-3.5"
                 aria-hidden="true"
@@ -690,7 +721,7 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
           )}
 
           {/* Right Header Controls */}
-          <div className="relative z-40 flex shrink-0 items-center gap-0.5 sm:gap-2">
+          <div className="relative z-40 flex shrink-0 items-center gap-1 sm:gap-2">
             {/* Notifications */}
             <div className="relative">
               <button
@@ -703,11 +734,11 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
                   setProfileOpen(false);
                   setSearchOpen(false);
                 }}
-                className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:h-11 sm:w-11"
+                className="relative flex h-9 w-9 items-center justify-center rounded-xl text-white/90 transition hover:bg-white/15 lg:h-11 lg:w-11 lg:text-slate-600 lg:hover:bg-slate-100 lg:hover:text-slate-900"
               >
-                <Bell className="h-5 w-5" strokeWidth={1.85} aria-hidden="true" />
+                <Bell className="h-4.5 w-4.5 lg:h-5 lg:w-5" strokeWidth={1.85} aria-hidden="true" />
                 {unreadNotifs > 0 && (
-                  <span className="tabular-nums absolute top-1 right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-kodrati-crimson px-1 text-[10px] font-bold text-white ring-2 ring-white sm:top-1.5 sm:right-1.5">
+                  <span className="tabular-nums absolute top-0.5 right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-kodrati-crimson px-1 text-[9.5px] font-bold text-white ring-2 ring-kodrati-navy lg:top-1.5 lg:right-1.5 lg:h-4.5 lg:min-w-[18px] lg:text-[10px] lg:ring-white">
                     {unreadNotifs}
                   </span>
                 )}
@@ -761,18 +792,18 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
                 setProfileOpen(false);
                 setSearchOpen(false);
               }}
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:h-11 sm:w-11"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl text-white/90 transition hover:bg-white/15 lg:h-11 lg:w-11 lg:text-slate-600 lg:hover:bg-slate-100 lg:hover:text-slate-900"
             >
-              <ShoppingCart className="h-5 w-5" strokeWidth={1.85} aria-hidden="true" />
+              <ShoppingCart className="h-4.5 w-4.5 lg:h-5 lg:w-5" strokeWidth={1.85} aria-hidden="true" />
               {cartCount > 0 && (
-                <span className="tabular-nums absolute top-1 right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-kodrati-crimson px-1 text-[10px] font-bold text-white ring-2 ring-white sm:top-1.5 sm:right-1.5">
+                <span className="tabular-nums absolute top-0.5 right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-kodrati-crimson px-1 text-[9.5px] font-bold text-white ring-2 ring-kodrati-navy lg:top-1.5 lg:right-1.5 lg:h-4.5 lg:min-w-[18px] lg:text-[10px] lg:ring-white">
                   {cartCount}
                 </span>
               )}
             </button>
 
-            {/* Messages */}
-            <div className="relative">
+            {/* Messages (Desktop only to prevent mobile topbar crowding) */}
+            <div className="relative hidden lg:block">
               <button
                 type="button"
                 aria-label={`Pesan (${unreadMsgs} belum dibaca)`}
@@ -842,16 +873,16 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
                   setMsgOpen(false);
                   setSearchOpen(false);
                 }}
-                className="flex min-h-[40px] items-center gap-2 rounded-xl px-1 py-1 text-left transition hover:bg-slate-100 sm:min-h-[44px] sm:gap-2.5 sm:px-2"
+                className="flex min-h-[38px] items-center gap-2 rounded-xl px-1 py-1 text-left transition hover:bg-white/15 lg:min-h-[44px] lg:gap-2.5 lg:px-2 lg:hover:bg-slate-100"
               >
-                <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 border-slate-200 bg-slate-100 shadow-xs">
+                <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border-2 border-white/40 bg-slate-100 shadow-xs lg:h-9 lg:w-9 lg:border-slate-200">
                   <img
                     src="/images/avatar-oza.jpg"
                     alt={`Foto profil ${user.fullName}`}
                     className="kodrati-photo-vivid h-full w-full object-cover object-top"
                   />
                 </div>
-                <div className="hidden min-w-0 sm:block">
+                <div className="hidden min-w-0 lg:block">
                   <p className="truncate text-sm font-bold leading-tight text-slate-900">
                     {user.fullName}
                   </p>
@@ -859,7 +890,7 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
                     {user.tierDisplayName}
                   </p>
                 </div>
-                <ChevronDown className="hidden h-4 w-4 text-slate-400 sm:block" aria-hidden="true" />
+                <ChevronDown className="hidden h-4 w-4 text-slate-400 lg:block" aria-hidden="true" />
               </button>
 
               {profileOpen && (
@@ -978,10 +1009,10 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
         </main>
       </div>
 
-      {/* Mobile Flush Bottom Navigation Bar (5 Tabs: Beranda | Toko | Jasa | SHU | Kartu — Demo 1-4) */}
+      {/* Mobile Flush Bottom Navigation Bar (5 Tabs: Beranda | Toko | Jasa | SHU | Kartu — Exact Slide 43-46) */}
       <nav
         aria-label="Navigasi Cepat Mobile"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center border-t border-slate-200/90 bg-white/96 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(10,34,64,0.08)] backdrop-blur-xl lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center border-t border-slate-200 bg-white px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(10,34,64,0.06)] lg:hidden"
       >
         {MOBILE_BOTTOM_NAV.map((item) => {
           const Icon = item.icon;
@@ -994,11 +1025,11 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
             <Link
               key={item.href}
               href={item.href}
-              className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-semibold transition active:scale-[0.95] ${
-                active ? "bg-blue-50/90 text-kodrati-blue" : "text-slate-600"
+              className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] transition active:scale-[0.95] ${
+                active ? "font-extrabold text-kodrati-crimson" : "font-medium text-slate-500"
               }`}
             >
-              <Icon className="h-5 w-5" strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
+              <Icon className="h-4.5 w-4.5" strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
               <span className="truncate">{item.label}</span>
             </Link>
           );

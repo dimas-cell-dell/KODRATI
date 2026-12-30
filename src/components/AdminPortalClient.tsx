@@ -473,20 +473,17 @@ export function AdminPortalClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            Portal Pengelola Wilayah (Kota • Provinsi • Nasional) &amp; 8 Direktorat
+          <h1 className="text-xl font-extrabold tracking-tight text-kodrati-navy sm:text-2xl">
+            Pengelola Wilayah &amp; 8 Direktorat
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Kurasi produk UMKM 3 tingkat, verifikasi izin jasa anggota, kontrol 5 tahap transaksi, pembukuan 3 instrumen modal, dan 4 Keputusan Rapat Pendiri.
-          </p>
         </div>
 
         <div
           role="tablist"
           aria-label="Navigasi Portal Pengelola Wilayah dan 8 Direktorat"
-          className="inline-flex flex-wrap gap-1 self-start rounded-2xl border border-slate-200 bg-white p-1 shadow-xs"
+          className="no-scrollbar flex max-w-full flex-nowrap gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-xs lg:inline-flex lg:flex-wrap lg:self-start"
         >
           {[
             { id: "wilayah" as const, label: "Pengelola Wilayah (3 Tingkat)" },

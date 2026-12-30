@@ -8,18 +8,13 @@ import {
   CheckCircle2,
   Package,
   Plus,
-  Star,
   Truck,
   Loader2,
-  MapPin,
-  ArrowRight,
-  ShoppingCart,
   AlertCircle,
   RefreshCw,
-  Info,
 } from "lucide-react";
 import { formatDateID, formatRupiah } from "@/lib/format";
-import { getEffectiveRetailPrice, ORDER_STAGES, STORE_EVALUATION_NOTE } from "@/lib/domain";
+import { getEffectiveRetailPrice, ORDER_STAGES } from "@/lib/domain";
 import { useToast } from "./ToastProvider";
 
 interface ProductCardItem {
@@ -75,29 +70,29 @@ const STORE_TIERS = [
     key: "KOTA" as const,
     label: "Toko Kota",
     short: "Kota",
-    description: "Produk UMKM anggota di kota Anda — kurasi awal & ambil di tempat",
+    description: "Produk UMKM anggota di kota Anda.",
   },
   {
     key: "PROVINSI" as const,
     label: "Toko Provinsi",
     short: "Provinsi",
-    description: "Pilihan terbaik dari tiap kota — gudang & distribusi antar-kota",
+    description: "Pilihan terbaik dari tiap kota.",
   },
   {
     key: "NASIONAL" as const,
     label: "Toko Nasional",
     short: "Nasional",
-    description: "Produk unggulan dari seluruh provinsi — katalog digital & pembeli besar",
+    description: "Produk unggulan dari seluruh provinsi.",
   },
 ];
 
 const CATEGORIES = [
   { key: "ALL", label: "Semua" },
   { key: "OLAHAN_UMKM", label: "Olahan UMKM" },
-  { key: "KOPI_NUSANTARA", label: "Kopi Nusantara" },
-  { key: "HASIL_PERTANIAN", label: "Hasil Pertanian" },
+  { key: "KOPI_NUSANTARA", label: "Kopi" },
+  { key: "HASIL_PERTANIAN", label: "Pertanian" },
   { key: "KERAJINAN", label: "Kerajinan" },
-  { key: "BAHAN_BAKU_B2B", label: "Bahan Baku B2B" },
+  { key: "BAHAN_BAKU_B2B", label: "B2B" },
 ];
 
 export function MarketplaceClient({
@@ -123,25 +118,14 @@ export function MarketplaceClient({
   const [resubmitId, setResubmitId] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("OLAHAN_UMKM");
-  const [newUnit, setNewUnit] = useState("Pouch 200g");
-  const [newRetail, setNewRetail] = useState("25000");
+  const [newUnit, setNewUnit] = useState("Pouch 250g");
+  const [newRetail, setNewRetail] = useState("35000");
   const [newStock, setNewStock] = useState("40");
   const [newScheme, setNewScheme] = useState<"TITIP_JUAL" | "BELI_PUTUS">("TITIP_JUAL");
-  const [newDesc, setNewDesc] = useState("");
+  const [newDesc, setNewDesc] = useState("Produk UMKM anggota terverifikasi P-IRT & kemasan higienis.");
   const [submittingProduct, setSubmittingProduct] = useState(false);
 
   const activeTierMeta = STORE_TIERS.find((t) => t.key === storeTier) ?? STORE_TIERS[0];
-
-  const tierCounts = useMemo(() => {
-    const published = products.filter((p) =>
-      ["LOLOS_KOTA", "TAMPIL_PROVINSI", "TAMPIL_NASIONAL"].includes(p.curationStatus)
-    );
-    return {
-      KOTA: published.filter((p) => p.storeTier === "KOTA").length,
-      PROVINSI: published.filter((p) => p.storeTier === "PROVINSI").length,
-      NASIONAL: published.filter((p) => p.storeTier === "NASIONAL").length,
-    };
-  }, [products]);
 
   const filtered = useMemo(() => {
     return products.filter((p) => {
@@ -183,7 +167,7 @@ export function MarketplaceClient({
       pushToast({
         type: "success",
         title: `${product.name} ditambahkan`,
-        description: "Klik Pesan pada ringkasan keranjang di bawah untuk menyelesaikan pesanan.",
+        description: "Klik Pesan pada ringkasan keranjang di bawah.",
       });
       router.refresh();
     } finally {
@@ -215,10 +199,10 @@ export function MarketplaceClient({
       const nextShu = data.newShuEstimate?.totalEstimatedSHU;
       pushToast({
         type: "success",
-        title: `Pesanan ${data.order.orderNumber} Berhasil!`,
+        title: `Pesanan ${data.order.orderNumber} Tercatat!`,
         description: nextShu
-          ? `Transaksi tercatat pada Jasa Usaha. Perkiraan SHU Anda kini naik menjadi ${formatRupiah(nextShu)}.`
-          : "Pesanan tercatat dan siap diproses Pengelola Wilayah.",
+          ? `Perkiraan SHU Anda naik menjadi ${formatRupiah(nextShu)}.`
+          : "Pesanan berhasil tercatat.",
       });
       setTab("pesanan");
       router.refresh();
@@ -234,7 +218,7 @@ export function MarketplaceClient({
     setNewUnit(p.unit);
     setNewRetail(String(p.retailPrice));
     setNewStock(String(p.stock));
-    setNewScheme((p.cooperationScheme === "BELI_PUTUS" ? "BELI_PUTUS" : "TITIP_JUAL"));
+    setNewScheme(p.cooperationScheme === "BELI_PUTUS" ? "BELI_PUTUS" : "TITIP_JUAL");
     setNewDesc(p.description);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -264,12 +248,11 @@ export function MarketplaceClient({
       }
       pushToast({
         type: "success",
-        title: resubmitId ? "Produk Diajukan Ulang untuk Kurasi" : "Produk Dikirim untuk Kurasi Toko Kota",
-        description: `SKU ${data.product.sku} menunggu pemeriksaan Pengelola Kota. Jika belum lolos, akan dikembalikan dengan catatan perbaikan.`,
+        title: resubmitId ? "Produk Diajukan Ulang" : "Produk Dikirim untuk Kurasi",
+        description: `${data.product.name} menunggu pemeriksaan Pengelola Kota.`,
       });
       setResubmitId(null);
       setNewName("");
-      setNewDesc("");
       router.refresh();
     } finally {
       setSubmittingProduct(false);
@@ -287,27 +270,25 @@ export function MarketplaceClient({
       case "PERLU_PERBAIKAN":
         return { label: "Perlu Perbaikan", cls: "bg-rose-100 text-kodrati-crimson" };
       default:
-        return { label: "Menunggu Kurasi Kota", cls: "bg-amber-100 text-amber-900" };
+        return { label: "Menunggu Kurasi", cls: "bg-amber-100 text-amber-900" };
     }
   };
 
+  const pageHeading =
+    tab === "titip" ? "Titip produk UMKM" : tab === "pesanan" ? "Pesanan saya" : activeTierMeta.label;
+
   return (
-    <div className="space-y-6 pb-20">
-      {/* Header + 3 Main Tabs */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            Toko Koperasi Berjenjang (3 Tingkat)
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Mendahulukan produk UMKM milik anggota dari Toko Kota menuju Toko Provinsi hingga Toko Nasional.
-          </p>
-        </div>
+    <div className={`space-y-4 ${cartSummary.count > 0 ? "pb-24" : "pb-6"}`}>
+      {/* Crisp Title + Clean 3-Tab Switcher (No verbose grey subtitle paragraph!) */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <h1 className="text-xl font-extrabold tracking-tight text-kodrati-navy sm:text-2xl">
+          {pageHeading}
+        </h1>
 
         <div className="grid w-full grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1 sm:inline-flex sm:w-auto">
           {[
-            { id: "belanja" as const, label: "Belanja Toko", icon: Store },
-            { id: "titip" as const, label: "Titip Produk UMKM", icon: Package },
+            { id: "belanja" as const, label: "Belanja", icon: Store },
+            { id: "titip" as const, label: "Titip Produk", icon: Package },
             { id: "pesanan" as const, label: `Pesanan (${myOrders.length})`, icon: Truck },
           ].map((t) => {
             const Icon = t.icon;
@@ -316,14 +297,14 @@ export function MarketplaceClient({
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[11px] font-bold transition sm:px-3.5 sm:text-xs ${
+                className={`inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold transition sm:px-3.5 sm:text-xs ${
                   tab === t.id
                     ? "bg-kodrati-navy text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-50"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {t.label}
+                <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden="true" />
+                <span className="truncate">{t.label}</span>
               </button>
             );
           })}
@@ -332,67 +313,52 @@ export function MarketplaceClient({
 
       {tab === "belanja" && (
         <>
-          {/* Prominent 3-Level Store Tier Segmented Switcher */}
-          <div className="kodrati-card space-y-4 p-4 sm:p-5">
-            <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-100 p-1.5">
+          {/* Exact Slide 43-44 3-Tier Pill Switcher (Kota | Provinsi | Nasional) */}
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-3 gap-2">
               {STORE_TIERS.map((tier) => {
                 const active = storeTier === tier.key;
-                const count = tierCounts[tier.key];
                 return (
                   <button
                     key={tier.key}
                     type="button"
                     onClick={() => setStoreTier(tier.key)}
-                    className={`flex flex-col items-center justify-center rounded-xl px-2 py-2.5 text-center transition sm:flex-row sm:gap-2 ${
+                    className={`flex h-10 items-center justify-center rounded-xl text-xs font-extrabold transition ${
                       active
-                        ? "bg-kodrati-navy text-white shadow-sm"
-                        : "text-slate-700 hover:bg-white/70"
+                        ? "bg-kodrati-navy text-white shadow-xs"
+                        : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="text-xs font-extrabold sm:text-sm">{tier.short}</span>
-                    <span
-                      className={`tabular-nums rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                        active ? "bg-white/20 text-white" : "bg-white text-slate-600"
-                      }`}
-                    >
-                      {count} produk
-                    </span>
+                    {tier.short}
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-3.5 py-2.5 text-xs">
-              <p className="font-semibold text-kodrati-navy">
-                <strong>{activeTierMeta.label}:</strong> {activeTierMeta.description}
-              </p>
-              <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                Prioritas Produk Anggota
-              </span>
-            </div>
+            <p className="text-xs font-medium text-slate-600">{activeTierMeta.description}</p>
 
-            {/* Search + Category Pills */}
-            <div className="flex flex-col gap-3 md:flex-row md:items-center">
-              <div className="relative flex-1">
+            {/* Desktop Search + Compact Horizontal Category Pills */}
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+              <div className="relative hidden flex-1 lg:block">
                 <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={`Cari produk di ${activeTierMeta.label}...`}
-                  className="h-10 w-full rounded-xl border border-slate-200 pr-3 pl-10 text-sm focus:border-kodrati-blue focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-10 text-sm focus:border-kodrati-blue focus:outline-none"
                 />
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
                 {CATEGORIES.map((c) => (
                   <button
                     key={c.key}
                     type="button"
                     onClick={() => setCategory(c.key)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
                       category === c.key
                         ? "bg-kodrati-crimson text-white"
-                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
                     {c.label}
@@ -402,9 +368,9 @@ export function MarketplaceClient({
             </div>
           </div>
 
-          {/* Product Grid */}
+          {/* 2-Column Mobile Grid (Exact Slide 43-44) / 3-Column Desktop Grid */}
           {filtered.length === 0 ? (
-            <div className="kodrati-card p-10 text-center">
+            <div className="kodrati-card p-8 text-center">
               <p className="text-sm font-bold text-slate-900">
                 Belum ada produk pada filter {activeTierMeta.label}.
               </p>
@@ -416,28 +382,26 @@ export function MarketplaceClient({
                 }}
                 className="mt-3 rounded-xl bg-kodrati-navy px-4 py-2 text-xs font-bold text-white"
               >
-                Tampilkan Semua di {activeTierMeta.short}
+                Tampilkan Semua
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {filtered.map((p) => (
-                <article
-                  key={p.id}
-                  className="kodrati-card kodrati-card-interactive group flex h-full flex-col overflow-hidden"
-                >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
-                    <img
-                      src={p.imageUrl}
-                      alt={p.name}
-                      className="kodrati-photo-vivid h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
-                    />
-                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-kodrati-navy/92 px-2.5 py-1 text-[10px] font-bold text-white shadow-sm">
-                        Toko {p.storeTier}
-                      </span>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
+              {filtered.map((p) => {
+                const displayPrice = getEffectiveRetailPrice(p.retailPrice, p.discountPercent);
+                return (
+                  <article
+                    key={p.id}
+                    className="kodrati-card group flex h-full flex-col overflow-hidden"
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                      <img
+                        src={p.imageUrl}
+                        alt={p.name}
+                        className="kodrati-photo-vivid h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                      />
                       <span
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm ${
+                        className={`absolute top-2 left-2 hidden rounded-full px-2 py-0.5 text-[10px] font-bold shadow-xs sm:inline-block ${
                           p.cooperationScheme === "TITIP_JUAL"
                             ? "bg-emerald-700/95 text-white"
                             : "bg-amber-600/95 text-white"
@@ -446,134 +410,59 @@ export function MarketplaceClient({
                         {p.cooperationScheme === "TITIP_JUAL" ? "Titip Jual" : "Beli Putus"}
                       </span>
                     </div>
-                  </div>
 
-                  <div className="flex flex-1 flex-col justify-between p-4">
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-500">
-                        <span className="inline-flex items-center gap-1 truncate">
-                          <MapPin className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
+                    <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
+                      <div>
+                        <h2 className="line-clamp-2 text-xs font-extrabold leading-snug text-kodrati-navy sm:text-sm">
+                          {p.name}
+                        </h2>
+                        <p className="mt-1 truncate text-[11px] text-slate-500">
                           Anggota {p.producerGroupCode}, {p.originCityLabel}
+                        </p>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span className="tabular-nums truncate text-xs font-extrabold text-kodrati-crimson sm:text-sm">
+                          {formatRupiah(displayPrice)}
                         </span>
-                        <span className="inline-flex shrink-0 items-center gap-1 text-amber-600">
-                          <Star className="h-3 w-3 fill-amber-500" aria-hidden="true" />
-                          {p.rating} ({p.soldCount})
-                        </span>
-                      </div>
-
-                      <h2 className="mt-1.5 text-sm font-extrabold leading-snug text-slate-900">
-                        {p.name}
-                      </h2>
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
-                        {p.description}
-                      </p>
-
-                      <div className="mt-3 rounded-xl bg-slate-50 p-2.5 text-xs">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-slate-500">Harga ({p.unit})</span>
-                          <span className="tabular-nums text-base font-extrabold text-kodrati-crimson">
-                            {formatRupiah(getEffectiveRetailPrice(p.retailPrice, p.discountPercent))}
-                          </span>
-                        </div>
-                        <div className="mt-1 flex items-baseline justify-between border-t border-slate-200/70 pt-1 text-[11px]">
-                          <span className="text-slate-600">Grosir (≥{p.minWholesaleQty})</span>
-                          <span className="tabular-nums font-bold text-kodrati-navy">
-                            {formatRupiah(p.wholesalePrice)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between gap-3">
-                      <div className="min-w-0 text-[11px]">
-                        <p className="truncate font-bold text-slate-700">{p.producerName}</p>
-                        <p className="tabular-nums text-slate-500">Stok: {p.stock} tersedia</p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={addingId === p.id || p.stock <= 0}
-                        onClick={() => handleAddToCart(p)}
-                        aria-label={`Tambah ${p.name} ke keranjang`}
-                        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-kodrati-crimson px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-kodrati-crimson-hover active:scale-[0.95] disabled:opacity-50"
-                      >
-                        {addingId === p.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <>
+                        <button
+                          type="button"
+                          disabled={addingId === p.id || p.stock <= 0}
+                          onClick={() => handleAddToCart(p)}
+                          aria-label={`Tambah ${p.name} ke keranjang`}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-kodrati-navy text-white shadow-xs transition hover:bg-kodrati-navy-hover active:scale-[0.94] disabled:opacity-50 sm:h-9 sm:w-9"
+                        >
+                          {addingId === p.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
                             <Plus className="h-4 w-4" aria-hidden="true" />
-                            Tambah
-                          </>
-                        )}
-                      </button>
+                          )}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
-
-          {/* Evaluation Note (Slide 6) */}
-          <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-3.5 text-xs text-slate-600">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-kodrati-blue" aria-hidden="true" />
-            <p>
-              <strong className="text-kodrati-navy">Catatan Evaluasi Koperasi Pemasaran:</strong>{" "}
-              {STORE_EVALUATION_NOTE}
-            </p>
-          </div>
         </>
       )}
 
       {tab === "titip" && (
-        <div className="space-y-5">
-          {/* Produk Naik Bertahap Guide */}
-          <div className="kodrati-card border-blue-200/80 bg-blue-50/50 p-5">
-            <h2 className="text-sm font-extrabold text-kodrati-navy">
-              Alur Produk Naik Bertahap (Kurasi UMKM 3 Tingkat)
-            </h2>
-            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-              {[
-                {
-                  step: "1",
-                  title: "Lolos kurasi, tampil di Toko Kota",
-                  desc: "Pengelola Kota memeriksa mutu & kemasan. Produk yang belum lolos dikembalikan dengan catatan perbaikan, bukan ditolak begitu saja.",
-                },
-                {
-                  step: "2",
-                  title: "Laris dan stok siap, naik ke Provinsi",
-                  desc: "Pengelola Provinsi memilih produk unggulan dari tiap kota untuk distribusi antar-kota dan gudang wilayah.",
-                },
-                {
-                  step: "3",
-                  title: "Kapasitas terbukti, tampil Nasional",
-                  desc: "Pengelola Nasional menayangkan produk berkapasitas besar di katalog digital nasional & kemitraan pembeli B2B.",
-                },
-              ].map((s) => (
-                <div key={s.step} className="rounded-xl border border-blue-100 bg-white p-3.5">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-kodrati-navy text-xs font-extrabold text-white">
-                      {s.step}
-                    </span>
-                    <p className="text-xs font-extrabold text-slate-900">{s.title}</p>
-                  </div>
-                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-600">{s.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="kodrati-card p-5 lg:col-span-5">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Concise Titip Produk Card (Matches Slide 44!) */}
+          <div className="space-y-4 lg:col-span-5">
+            <div className="kodrati-card p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-extrabold text-slate-900">
-                  {resubmitId ? "Perbaiki & Ajukan Ulang Produk" : "Titip Produk UMKM ke Toko Kota"}
-                </h2>
+                <p className="text-xs text-slate-600">
+                  Produk diperiksa pengelola Kota sebelum tampil di toko.
+                </p>
                 {resubmitId && (
                   <button
                     type="button"
                     onClick={() => {
                       setResubmitId(null);
                       setNewName("");
-                      setNewDesc("");
                     }}
                     className="text-xs font-bold text-slate-500 hover:underline"
                   >
@@ -581,27 +470,56 @@ export function MarketplaceClient({
                   </button>
                 )}
               </div>
-              <p className="mt-1 text-xs text-slate-600">
-                Tahap awal direkomendasikan memakai skema <strong>Titip jual</strong> (komisi) agar kas koperasi tidak tertahan di persediaan stok.
-              </p>
 
-              <form onSubmit={handleSubmitProduct} className="mt-4 space-y-3">
+              <form onSubmit={handleSubmitProduct} className="mt-3.5 space-y-3">
                 <div>
-                  <label htmlFor="prod-name" className="block text-xs font-bold text-slate-700">
-                    Nama Produk *
+                  <label htmlFor="prod-name" className="block text-xs font-bold text-kodrati-navy">
+                    Nama produk
                   </label>
                   <input
                     id="prod-name"
                     required
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    placeholder="Misal: Keripik Tempe Organik 200g"
-                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                    placeholder="Kue Kering 250g"
+                    className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"
                   />
                 </div>
+
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label htmlFor="prod-cat" className="block text-xs font-bold text-slate-700">
+                    <label htmlFor="prod-ret" className="block text-xs font-bold text-kodrati-navy">
+                      Harga jual (Rp)
+                    </label>
+                    <input
+                      id="prod-ret"
+                      type="number"
+                      required
+                      min={1000}
+                      value={newRetail}
+                      onChange={(e) => setNewRetail(e.target.value)}
+                      className="tabular-nums mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="prod-stock" className="block text-xs font-bold text-kodrati-navy">
+                      Stok awal
+                    </label>
+                    <input
+                      id="prod-stock"
+                      type="number"
+                      required
+                      min={1}
+                      value={newStock}
+                      onChange={(e) => setNewStock(e.target.value)}
+                      className="tabular-nums mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label htmlFor="prod-cat" className="block text-xs font-bold text-kodrati-navy">
                       Kategori
                     </label>
                     <select
@@ -618,7 +536,7 @@ export function MarketplaceClient({
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="prod-unit" className="block text-xs font-bold text-slate-700">
+                    <label htmlFor="prod-unit" className="block text-xs font-bold text-kodrati-navy">
                       Satuan
                     </label>
                     <input
@@ -630,39 +548,10 @@ export function MarketplaceClient({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label htmlFor="prod-ret" className="block text-xs font-bold text-slate-700">
-                      Harga Jual (Rp) *
-                    </label>
-                    <input
-                      id="prod-ret"
-                      type="number"
-                      required
-                      min={1000}
-                      value={newRetail}
-                      onChange={(e) => setNewRetail(e.target.value)}
-                      className="tabular-nums mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="prod-stock" className="block text-xs font-bold text-slate-700">
-                      Stok Tersedia *
-                    </label>
-                    <input
-                      id="prod-stock"
-                      type="number"
-                      required
-                      min={1}
-                      value={newStock}
-                      onChange={(e) => setNewStock(e.target.value)}
-                      className="tabular-nums mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs"
-                    />
-                  </div>
-                </div>
+
                 <div>
-                  <label htmlFor="prod-scheme" className="block text-xs font-bold text-slate-700">
-                    Skema Kerja Sama
+                  <label htmlFor="prod-scheme" className="block text-xs font-bold text-kodrati-navy">
+                    Skema kerja sama
                   </label>
                   <select
                     id="prod-scheme"
@@ -670,151 +559,134 @@ export function MarketplaceClient({
                     onChange={(e) => setNewScheme(e.target.value as typeof newScheme)}
                     className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-2.5 text-xs"
                   >
-                    <option value="TITIP_JUAL">Titip jual — direkomendasikan tahap awal (komisi)</option>
-                    <option value="BELI_PUTUS">Beli putus (untuk produk laris berputaran cepat)</option>
+                    <option value="TITIP_JUAL">Titip jual (direkomendasikan tahap awal)</option>
+                    <option value="BELI_PUTUS">Beli putus</option>
                   </select>
                 </div>
+
                 <div>
-                  <label htmlFor="prod-desc" className="block text-xs font-bold text-slate-700">
-                    Deskripsi & Info Kemasan/Izin *
+                  <label htmlFor="prod-desc" className="block text-xs font-bold text-kodrati-navy">
+                    Keterangan mutu &amp; kemasan
                   </label>
                   <textarea
                     id="prod-desc"
-                    rows={3}
+                    rows={2}
                     required
                     value={newDesc}
                     onChange={(e) => setNewDesc(e.target.value)}
-                    placeholder="Cantumkan izin P-IRT/Halal, tanggal kedaluwarsa, dan keunggulan produk lokal..."
                     className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 text-xs"
                   />
                 </div>
+
                 <button
                   type="submit"
                   disabled={submittingProduct}
-                  className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-kodrati-navy text-xs font-bold text-white hover:bg-kodrati-navy-hover disabled:opacity-60"
+                  className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-kodrati-crimson text-xs font-extrabold text-white shadow-xs hover:bg-kodrati-crimson-hover disabled:opacity-60"
                 >
-                  {submittingProduct ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Plus className="h-4 w-4" />
-                  )}
-                  {resubmitId ? "Kirim Ulang untuk Kurasi" : "Kirim untuk kurasi"}
+                  {submittingProduct ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  {resubmitId ? "Kirim ulang untuk kurasi" : "Kirim untuk kurasi"}
                 </button>
               </form>
             </div>
 
-            <div className="kodrati-card p-5 lg:col-span-7">
-              <h2 className="text-base font-extrabold text-slate-900">
-                Produk yang Anda Titipkan ({myProducts.length})
-              </h2>
-              <div className="mt-4 space-y-3">
-                {myProducts.map((p) => {
-                  const badge = getCurationBadge(p.curationStatus);
-                  return (
-                    <div
-                      key={p.id}
-                      className="rounded-xl border border-slate-200 p-3.5"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="tabular-nums text-[11px] font-bold text-slate-500">
-                              {p.sku}
-                            </span>
-                            <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${badge.cls}`}>
-                              {badge.label}
-                            </span>
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                              {p.cooperationScheme === "TITIP_JUAL" ? "Titip Jual" : "Beli Putus"}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-sm font-extrabold text-slate-900">{p.name}</p>
-                          <p className="tabular-nums text-xs text-slate-600">
-                            {formatRupiah(p.retailPrice)} / {p.unit} • Stok {p.stock} • Tingkat: Toko {p.storeTier}
-                          </p>
-                        </div>
-                      </div>
+            {/* Produk Naik Bertahap Card (Exact Slide 44!) */}
+            <div className="kodrati-card p-4">
+              <h2 className="text-sm font-extrabold text-kodrati-navy">Produk naik bertahap</h2>
+              <ol className="mt-2 space-y-1.5 text-xs text-slate-600">
+                <li>1. Lolos kurasi, tampil di Toko Kota</li>
+                <li>2. Laris dan stok siap, naik ke Provinsi</li>
+                <li>3. Kapasitas terbukti, tampil Nasional</li>
+              </ol>
+            </div>
+          </div>
 
-                      {p.curationStatus === "PERLU_PERBAIKAN" && p.curationFeedback && (
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
-                          <div className="flex items-start gap-2">
-                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-kodrati-crimson" />
-                            <div>
-                              <p className="font-bold">Catatan Perbaikan dari Pengelola Kota:</p>
-                              <p className="mt-0.5">{p.curationFeedback}</p>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => startResubmit(p)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-kodrati-crimson px-3 py-1.5 text-[11px] font-bold text-white hover:bg-kodrati-crimson-hover"
-                          >
-                            <RefreshCw className="h-3 w-3" />
-                            Ajukan Ulang
-                          </button>
-                        </div>
-                      )}
+          {/* Submitted Products Status */}
+          <div className="kodrati-card p-4 sm:p-5 lg:col-span-7">
+            <h2 className="text-sm font-extrabold text-kodrati-navy">
+              Produk titipan Anda ({myProducts.length})
+            </h2>
+            <div className="mt-3 space-y-2.5">
+              {myProducts.map((p) => {
+                const badge = getCurationBadge(p.curationStatus);
+                return (
+                  <div key={p.id} className="rounded-xl border border-slate-200 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-extrabold text-slate-900">{p.name}</p>
+                      <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${badge.cls}`}>
+                        {badge.label}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
+                    <p className="tabular-nums mt-1 text-xs text-slate-600">
+                      {formatRupiah(p.retailPrice)} • Stok {p.stock} • Toko {p.storeTier}
+                    </p>
+                    {p.curationStatus === "PERLU_PERBAIKAN" && p.curationFeedback && (
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-900">
+                        <div className="flex items-start gap-1.5">
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-kodrati-crimson" />
+                          <span>{p.curationFeedback}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => startResubmit(p)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-kodrati-crimson px-3 py-1 text-[11px] font-bold text-white"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          Ajukan ulang
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
       )}
 
       {tab === "pesanan" && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {myOrders.length === 0 ? (
-            <div className="kodrati-card p-10 text-center">
-              <p className="text-sm font-bold text-slate-900">
-                Belum ada pesanan toko. Mulai belanja di Toko Kota, Provinsi, atau Nasional.
-              </p>
+            <div className="kodrati-card p-8 text-center text-xs text-slate-500">
+              Belum ada pesanan. Mulai dari toko atau jasa anggota.
             </div>
           ) : (
             myOrders.map((ord) => {
               const activeStep = ORDER_STAGES.find((s) => s.key === ord.currentStage)?.step ?? 1;
               return (
-                <div key={ord.id} className="kodrati-card p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div key={ord.id} className="kodrati-card p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                     <div>
-                      <div className="flex items-center gap-2">
-                        <p className="tabular-nums text-sm font-extrabold text-slate-900">
+                      <div className="flex items-center gap-1.5">
+                        <span className="tabular-nums text-xs font-extrabold text-kodrati-navy">
                           {ord.orderNumber}
-                        </p>
-                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-kodrati-navy">
+                        </span>
+                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-kodrati-blue">
                           Toko {ord.storeTier}
                         </span>
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                          {ord.cooperationScheme === "TITIP_JUAL" ? "Titip Jual" : "Beli Putus"}
-                        </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        {ord.itemSummary} • {formatDateID(ord.createdAt, true)}
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        {ord.itemSummary} • {formatDateID(ord.createdAt)}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="tabular-nums text-sm font-extrabold text-kodrati-navy">
-                        {formatRupiah(ord.totalAmount)}
-                      </p>
-                      <p className="text-[11px] font-semibold text-emerald-700">
-                        {ord.waybillNumber || "Ambil di Toko"} ({ord.shipmentStatus.replaceAll("_", " ")})
-                      </p>
-                    </div>
+                    <p className="tabular-nums text-sm font-extrabold text-kodrati-crimson">
+                      {formatRupiah(ord.totalAmount)}
+                    </p>
                   </div>
-                  <div className="mt-4 grid grid-cols-5 gap-2">
+                  <div className="mt-3 grid grid-cols-5 gap-1">
                     {ORDER_STAGES.map((st) => {
                       const done = st.step <= activeStep;
                       return (
                         <div key={st.key} className="text-center">
                           <div
-                            className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
+                            className={`mx-auto flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${
                               done ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-400"
                             }`}
                           >
-                            {done ? <CheckCircle2 className="h-4 w-4" /> : st.step}
+                            {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : st.step}
                           </div>
-                          <p className="mt-1 text-[10px] font-semibold text-slate-700">{st.label}</p>
+                          <p className="mt-1 truncate text-[9.5px] font-semibold text-slate-600">
+                            {st.label.split(" ")[0]}
+                          </p>
                         </div>
                       );
                     })}
@@ -826,47 +698,21 @@ export function MarketplaceClient({
         </div>
       )}
 
-      {/* Sticky Floating Cart Summary Bar (Demo 1: "2 barang, Rp 187.000 — [Pesan]") */}
+      {/* Sticky Red Cart Bar (Exact Slide 43-44, docked cleanly above bottom nav!) */}
       {cartSummary.count > 0 && (
-        <div className="fixed inset-x-3 bottom-20 z-30 mx-auto max-w-2xl rounded-2xl border border-kodrati-navy/15 bg-kodrati-navy px-4 py-3 text-white shadow-2xl lg:bottom-5 lg:left-[264px]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
-                <ShoppingCart className="h-5 w-5 text-kodrati-gold-light" aria-hidden="true" />
-              </span>
-              <div>
-                <p className="tabular-nums text-sm font-extrabold text-white">
-                  {cartSummary.count} barang, {formatRupiah(cartSummary.subtotal)}
-                </p>
-                <p className="text-[11px] text-slate-300">
-                  Otomatis menambah Jasa Usaha SHU Anda saat dipesan
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new Event("kodrati:open-cart"))}
-                className="rounded-xl border border-white/25 px-3 py-2 text-xs font-bold text-white hover:bg-white/10"
-              >
-                Detail
-              </button>
-              <button
-                type="button"
-                disabled={quickOrdering}
-                onClick={handleQuickCheckout}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-kodrati-crimson px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-kodrati-crimson-hover disabled:opacity-60"
-              >
-                {quickOrdering ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    Pesan
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </>
-                )}
-              </button>
-            </div>
+        <div className="fixed inset-x-3 bottom-[68px] z-30 mx-auto max-w-2xl rounded-2xl bg-kodrati-crimson px-4 py-2.5 text-white shadow-xl lg:bottom-5 lg:left-[264px]">
+          <div className="flex items-center justify-between gap-3">
+            <p className="tabular-nums truncate text-xs font-extrabold text-white sm:text-sm">
+              {cartSummary.count} barang, {formatRupiah(cartSummary.subtotal)}
+            </p>
+            <button
+              type="button"
+              disabled={quickOrdering}
+              onClick={handleQuickCheckout}
+              className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl bg-white px-4 text-xs font-extrabold text-kodrati-crimson shadow-xs transition hover:bg-red-50 disabled:opacity-60"
+            >
+              {quickOrdering ? <Loader2 className="h-4 w-4 animate-spin" /> : "Pesan"}
+            </button>
           </div>
         </div>
       )}
