@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, recordAuditLog } from "@/lib/auth";
+import { appendOverlayOrder } from "@/lib/demo-overlay";
 import {
   buildServiceOrderLedgerEntries,
   calculateSHUEstimate,
@@ -145,6 +146,19 @@ export async function POST(req: Request) {
       memberTransactionVolume: result.nextVolume,
       totalKoperasiTransactionVolume: SHU_BASELINE_EXAMPLE.totalKoperasiTransactionVolume,
       shuNetPool: SHU_BASELINE_EXAMPLE.shuNetPool,
+    });
+
+    await appendOverlayOrder(session.user.id, {
+      id: result.created.id,
+      code: orderCode,
+      kind: "JASA",
+      title: service.title,
+      compactMeta: service.title,
+      subtotal: amount,
+      amount,
+      statusLabel: isInquiryOnly ? "Minta Info" : "Pesanan",
+      storeTier: service.storeTier,
+      createdAt: result.created.createdAt.toISOString(),
     });
 
     await recordAuditLog({

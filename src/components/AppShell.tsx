@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
 import { useToast } from "./ToastProvider";
+import { CartProvider, useCart } from "./CartContext";
 import { formatRupiah } from "@/lib/format";
 import { getEffectiveRetailPrice } from "@/lib/domain";
 import { PortalId } from "@/lib/auth";
@@ -183,11 +184,26 @@ const PORTAL_LINKS: {
   { id: "logistik", label: "Mitra Logistik", href: "/logistik", icon: Truck },
 ];
 
-export function AppShell({ user, cartItems, notifications, messages, children }: AppShellProps) {
+export function AppShell(props: AppShellProps) {
+  return (
+    <CartProvider userId={props.user.id} initialItems={props.cartItems}>
+      <AppShellInner {...props} />
+    </CartProvider>
+  );
+}
+
+function AppShellInner({ user, notifications, messages, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { pushToast } = useToast();
   const { reducedMotion } = useSpatialCapabilities();
+  const {
+    items: cartItems,
+    totalCount: cartCount,
+    subtotal: cartSubtotal,
+    updateQty: handleUpdateCartQty,
+    clearCart,
+  } = useCart();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -223,18 +239,10 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
 
   const unreadNotifs = notifications.filter((n) => !n.isRead).length;
   const unreadMsgs = messages.filter((m) => !m.isRead).length;
-  const cartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
   const cartFingerprint = cartItems
     .map((item) => `${item.product.id}:${item.quantity}`)
     .sort()
     .join("|");
-  const cartSubtotal = cartItems.reduce((sum, item) => {
-    const unit =
-      item.quantity >= item.product.minWholesaleQty
-        ? item.product.wholesalePrice
-        : getEffectiveRetailPrice(item.product.retailPrice, item.product.discountPercent);
-    return sum + unit * item.quantity;
-  }, 0);
   const primaryCartTier = cartItems[0]?.product.storeTier || "KOTA";
   const shippingFee = primaryCartTier === "KOTA" ? 0 : 18000;
 
@@ -334,20 +342,9 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
     router.refresh();
   }
 
-  async function handleUpdateCartQty(productId: string, quantity: number) {
-    const res = await fetch("/api/marketplace/cart", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ productId, quantity }),
-    });
-    if (res.ok) {
-      router.refresh();
-    }
-  }
-
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
-    if (checkingOut) return;
+    if (checkingOut || cartItems.length === 0) return;
     const activeKey =
       checkoutIdempotencyKey || `chk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     if (!checkoutIdempotencyKey) {
@@ -362,6 +359,7 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
           idempotencyKey: activeKey,
           shippingAddress: checkoutAddress,
           paymentMethod: checkoutMethod,
+          items: cartItems.map((i) => ({ productId: i.product.id, quantity: i.quantity })),
         }),
       });
       const data = await res.json();
@@ -369,6 +367,7 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
         pushToast({ type: "error", title: "Pesanan Gagal", description: data.error });
         return;
       }
+      clearCart();
       setCheckoutIdempotencyKey("");
       lastCartFingerprintRef.current = "";
       setCartOpen(false);
@@ -377,7 +376,7 @@ export function AppShell({ user, cartItems, notifications, messages, children }:
         type: "success",
         title: `Pesanan ${data.order.orderNumber} Tercatat!`,
         description: nextShu
-          ? `Transaksi masuk Jasa Usaha. Perkiraan SHU Anda kini naik menjadi ${formatRupiah(nextShu)}.`
+          ? `Perkiraan SHU Anda kini naik menjadi ${formatRupiah(nextShu)}.`
           : "Pesanan masuk ke alur kurasi & pengiriman KODRATI.",
       });
       router.refresh();

@@ -1,6 +1,7 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { getDemoOverlay } from "@/lib/demo-overlay";
 import {
   calculateSHUEstimate,
   SHU_BASELINE_EXAMPLE,
@@ -21,7 +22,7 @@ export default async function HomePage() {
     );
   }
 
-  const [accounts, storeOrders, serviceOrders, agendas, featuredProject] = await Promise.all([
+  const [accounts, storeOrders, serviceOrders, agendas, featuredProject, overlay] = await Promise.all([
     prisma.savingsAccount.findMany({
       where: { userId: session.user.id },
       orderBy: { createdAt: "asc" },
@@ -45,6 +46,7 @@ export default async function HomePage() {
     prisma.crowdfundingProject.findFirst({
       where: { slug: "panel-surya-desa" },
     }),
+    getDemoOverlay(session.user.id),
   ]);
 
   const simpananPokok = accounts.find((a) => a.accountType === "SIMPANAN_POKOK")?.balance ?? 25000;
@@ -55,8 +57,18 @@ export default async function HomePage() {
   const groupKey = (profile?.stakeholderGroup || "PENGOLAH_UMKM") as StakeholderGroupKey;
   const groupInfo = STAKEHOLDER_GROUPS[groupKey] ?? STAKEHOLDER_GROUPS.PENGOLAH_UMKM;
   const firstName = session.user.fullName.split(" ")[0] || session.user.fullName;
+
+  // Deduplicate serverless overlay orders that aren't in this Lambda's /tmp DB yet
+  const dbOrderCodes = new Set([
+    ...storeOrders.map((o) => o.orderNumber),
+    ...serviceOrders.map((s) => s.orderCode),
+  ]);
+  const extraOverlayOrders = overlay.orders.filter((o) => !dbOrderCodes.has(o.code));
+  const extraVolume = extraOverlayOrders.reduce((sum, o) => sum + (o.subtotal || 0), 0);
+
   const annualVolume =
-    profile?.annualTransactionVolume ?? SHU_BASELINE_EXAMPLE.defaultMemberTransactionVolume;
+    (profile?.annualTransactionVolume ?? SHU_BASELINE_EXAMPLE.defaultMemberTransactionVolume) +
+    extraVolume;
 
   const shuCalc = calculateSHUEstimate({
     memberModalSendiri: totalSimpanan,
@@ -67,6 +79,17 @@ export default async function HomePage() {
   });
 
   const combinedOrders = [
+    ...extraOverlayOrders.map((o) => ({
+      id: o.id,
+      code: o.code,
+      kind: o.kind,
+      title: o.title,
+      compactMeta: o.compactMeta,
+      amount: o.amount,
+      statusLabel: o.statusLabel,
+      storeTier: o.storeTier,
+      createdAt: o.createdAt,
+    })),
     ...storeOrders.map((o) => {
       const totalQty = o.items.reduce((acc, i) => acc + i.quantity, 0);
       return {

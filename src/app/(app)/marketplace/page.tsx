@@ -1,6 +1,7 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { getDemoOverlay } from "@/lib/demo-overlay";
 import { STAKEHOLDER_GROUPS, StakeholderGroupKey } from "@/lib/domain";
 import { MarketplaceClient } from "@/components/MarketplaceClient";
 
@@ -20,7 +21,7 @@ export default async function MarketplacePage({
   const initialTier =
     resolved.tier === "PROVINSI" || resolved.tier === "NASIONAL" ? resolved.tier : "KOTA";
 
-  const [products, myOrders, cartItems] = await Promise.all([
+  const [products, myOrders, overlay] = await Promise.all([
     prisma.product.findMany({
       include: {
         producer: {
@@ -41,14 +42,24 @@ export default async function MarketplacePage({
       orderBy: { createdAt: "desc" },
       take: 12,
     }),
-    prisma.cartItem.findMany({
-      where: { userId: session.user.id },
-      include: { product: true },
-    }),
+    getDemoOverlay(session.user.id),
   ]);
 
-  const cartCount = cartItems.reduce((s, c) => s + c.quantity, 0);
-  const cartSubtotal = cartItems.reduce((s, c) => s + c.product.retailPrice * c.quantity, 0);
+  const dbOrderCodes = new Set(myOrders.map((o) => o.orderNumber));
+  const extraStoreOrders = overlay.orders
+    .filter((o) => o.kind === "TOKO" && !dbOrderCodes.has(o.code))
+    .map((o) => ({
+      id: o.id,
+      orderNumber: o.code,
+      storeTier: o.storeTier,
+      cooperationScheme: "TITIP_JUAL",
+      totalAmount: o.amount,
+      currentStage: "PO",
+      shipmentStatus: "MENUNGGU_JEMPUT",
+      waybillNumber: null,
+      createdAt: o.createdAt,
+      itemSummary: o.title,
+    }));
 
   return (
     <MarketplaceClient
@@ -56,7 +67,6 @@ export default async function MarketplacePage({
       initialSearch={initialSearch}
       initialTab={initialTab}
       initialTier={initialTier}
-      cartSummary={{ count: cartCount, subtotal: cartSubtotal }}
       products={products.map((p) => {
         const gKey = (p.producer.memberProfile?.stakeholderGroup || "PENGOLAH_UMKM") as StakeholderGroupKey;
         const gInfo = STAKEHOLDER_GROUPS[gKey] ?? STAKEHOLDER_GROUPS.PENGOLAH_UMKM;
@@ -87,18 +97,21 @@ export default async function MarketplacePage({
           soldCount: p.soldCount,
         };
       })}
-      myOrders={myOrders.map((o) => ({
-        id: o.id,
-        orderNumber: o.orderNumber,
-        storeTier: o.storeTier,
-        cooperationScheme: o.cooperationScheme,
-        totalAmount: o.totalAmount,
-        currentStage: o.currentStage,
-        shipmentStatus: o.shipmentStatus,
-        waybillNumber: o.waybillNumber,
-        createdAt: o.createdAt.toISOString(),
-        itemSummary: o.items.map((i) => `${i.product.name} (×${i.quantity})`).join(", "),
-      }))}
+      myOrders={[
+        ...extraStoreOrders,
+        ...myOrders.map((o) => ({
+          id: o.id,
+          orderNumber: o.orderNumber,
+          storeTier: o.storeTier,
+          cooperationScheme: o.cooperationScheme,
+          totalAmount: o.totalAmount,
+          currentStage: o.currentStage,
+          shipmentStatus: o.shipmentStatus,
+          waybillNumber: o.waybillNumber,
+          createdAt: o.createdAt.toISOString(),
+          itemSummary: o.items.map((i) => `${i.product.name} (×${i.quantity})`).join(", "),
+        })),
+      ]}
     />
   );
 }

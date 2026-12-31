@@ -23,6 +23,7 @@
 }
 
 :root {
+  color-scheme: light;
   --color-sidebar-bg: #0A2240;
   --color-sidebar-bg-end: #0E2F59;
   --color-sidebar-active: #1E60D5;

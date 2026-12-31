@@ -16,6 +16,7 @@ import {
 import { formatDateID, formatRupiah } from "@/lib/format";
 import { getEffectiveRetailPrice, ORDER_STAGES } from "@/lib/domain";
 import { useToast } from "./ToastProvider";
+import { useCart } from "./CartContext";
 
 interface ProductCardItem {
   id: string;
@@ -49,7 +50,6 @@ interface MarketplaceClientProps {
   initialSearch?: string;
   initialTab?: "belanja" | "titip" | "pesanan";
   initialTier?: "KOTA" | "PROVINSI" | "NASIONAL";
-  cartSummary: { count: number; subtotal: number };
   products: ProductCardItem[];
   myOrders: {
     id: string;
@@ -100,12 +100,18 @@ export function MarketplaceClient({
   initialSearch = "",
   initialTab = "belanja",
   initialTier = "KOTA",
-  cartSummary,
   products,
   myOrders,
 }: MarketplaceClientProps) {
   const router = useRouter();
   const { pushToast } = useToast();
+  const {
+    items: cartItems,
+    totalCount: cartCount,
+    subtotal: cartSubtotal,
+    addItem,
+    clearCart,
+  } = useCart();
 
   const [tab, setTab] = useState<"belanja" | "titip" | "pesanan">(initialTab);
   const [storeTier, setStoreTier] = useState<"KOTA" | "PROVINSI" | "NASIONAL">(initialTier);
@@ -127,26 +133,41 @@ export function MarketplaceClient({
 
   const activeTierMeta = STORE_TIERS.find((t) => t.key === storeTier) ?? STORE_TIERS[0];
 
+  // Cumulative downward tier visibility (Matches PDF Slide 43 & 45: Kota 5 -> Provinsi 3 -> Nasional 2!)
   const filtered = useMemo(() => {
-    return products.filter((p) => {
-      if (!["LOLOS_KOTA", "TAMPIL_PROVINSI", "TAMPIL_NASIONAL"].includes(p.curationStatus)) {
-        return false;
-      }
-      if (p.storeTier !== storeTier) return false;
-      if (category !== "ALL" && p.category !== category) return false;
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        if (
-          !p.name.toLowerCase().includes(q) &&
-          !p.description.toLowerCase().includes(q) &&
-          !p.originCityLabel.toLowerCase().includes(q) &&
-          !p.producerName.toLowerCase().includes(q)
-        ) {
-          return false;
+    const allowedStatuses =
+      storeTier === "NASIONAL"
+        ? ["TAMPIL_NASIONAL"]
+        : storeTier === "PROVINSI"
+          ? ["TAMPIL_PROVINSI", "TAMPIL_NASIONAL"]
+          : ["LOLOS_KOTA", "TAMPIL_PROVINSI", "TAMPIL_NASIONAL"];
+
+    return products
+      .filter((p) => {
+        if (!allowedStatuses.includes(p.curationStatus)) return false;
+        if (category !== "ALL" && p.category !== category) return false;
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          if (
+            !p.name.toLowerCase().includes(q) &&
+            !p.description.toLowerCase().includes(q) &&
+            !p.originCityLabel.toLowerCase().includes(q) &&
+            !p.producerName.toLowerCase().includes(q)
+          ) {
+            return false;
+          }
         }
-      }
-      return true;
-    });
+        return true;
+      })
+      .sort((a, b) => {
+        // Put Kota-native items first in Toko Kota so Madu (135k) & Sambal Roa (52k) lead just like Slide 43
+        if (storeTier === "KOTA") {
+          const aNative = a.curationStatus === "LOLOS_KOTA" ? 0 : 1;
+          const bNative = b.curationStatus === "LOLOS_KOTA" ? 0 : 1;
+          if (aNative !== bNative) return aNative - bNative;
+        }
+        return b.soldCount - a.soldCount;
+      });
   }, [products, storeTier, category, search]);
 
   const myProducts = products.filter((p) => p.producerId === currentUserId);
@@ -154,29 +175,35 @@ export function MarketplaceClient({
   async function handleAddToCart(product: ProductCardItem) {
     setAddingId(product.id);
     try {
-      const res = await fetch("/api/marketplace/cart", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId: product.id, quantity: 1, mode: "increment" }),
+      const result = await addItem({
+        id: product.id,
+        name: product.name,
+        retailPrice: product.retailPrice,
+        wholesalePrice: product.wholesalePrice,
+        minWholesaleQty: product.minWholesaleQty,
+        discountPercent: product.discountPercent,
+        unit: product.unit,
+        stock: product.stock,
+        imageUrl: product.imageUrl,
+        storeTier: product.storeTier,
+        cooperationScheme: product.cooperationScheme,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        pushToast({ type: "error", title: "Gagal menambah keranjang", description: data.error });
+      if (!result.ok) {
+        pushToast({ type: "error", title: "Gagal menambah keranjang", description: result.error });
         return;
       }
       pushToast({
         type: "success",
         title: `${product.name} ditambahkan`,
-        description: "Klik Pesan pada ringkasan keranjang di bawah.",
+        description: "Ringkasan keranjang aktif di bawah.",
       });
-      router.refresh();
     } finally {
       setAddingId(null);
     }
   }
 
   async function handleQuickCheckout() {
-    if (quickOrdering || cartSummary.count === 0) return;
+    if (quickOrdering || cartItems.length === 0) return;
     setQuickOrdering(true);
     try {
       const res = await fetch("/api/marketplace/checkout", {
@@ -189,6 +216,7 @@ export function MarketplaceClient({
               ? "Ambil di Toko Kota Jakarta Selatan — Jl. Tebet Raya No. 44"
               : "Jl. Tebet Raya No. 44, Jakarta Selatan, DKI Jakarta",
           paymentMethod: "QRIS",
+          items: cartItems.map((i) => ({ productId: i.product.id, quantity: i.quantity })),
         }),
       });
       const data = await res.json();
@@ -196,6 +224,7 @@ export function MarketplaceClient({
         pushToast({ type: "error", title: "Pesanan Gagal", description: data.error });
         return;
       }
+      clearCart();
       const nextShu = data.newShuEstimate?.totalEstimatedSHU;
       pushToast({
         type: "success",
@@ -278,7 +307,7 @@ export function MarketplaceClient({
     tab === "titip" ? "Titip produk UMKM" : tab === "pesanan" ? "Pesanan saya" : activeTierMeta.label;
 
   return (
-    <div className={`space-y-4 ${cartSummary.count > 0 ? "pb-24" : "pb-6"}`}>
+    <div className={`space-y-4 ${cartCount > 0 ? "pb-24" : "pb-6"}`}>
       {/* Crisp Title + Clean 3-Tab Switcher (No verbose grey subtitle paragraph!) */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <h1 className="text-xl font-extrabold tracking-tight text-kodrati-navy sm:text-2xl">
@@ -699,12 +728,16 @@ export function MarketplaceClient({
       )}
 
       {/* Sticky Red Cart Bar (Exact Slide 43-44, docked cleanly above bottom nav!) */}
-      {cartSummary.count > 0 && (
-        <div className="fixed inset-x-3 bottom-[68px] z-30 mx-auto max-w-2xl rounded-2xl bg-kodrati-crimson px-4 py-2.5 text-white shadow-xl lg:bottom-5 lg:left-[264px]">
+      {cartCount > 0 && (
+        <div className="fixed inset-x-3 bottom-[68px] z-40 mx-auto max-w-2xl rounded-2xl bg-kodrati-crimson px-4 py-2.5 text-white shadow-xl lg:bottom-5 lg:left-[264px]">
           <div className="flex items-center justify-between gap-3">
-            <p className="tabular-nums truncate text-xs font-extrabold text-white sm:text-sm">
-              {cartSummary.count} barang, {formatRupiah(cartSummary.subtotal)}
-            </p>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("kodrati:open-cart"))}
+              className="tabular-nums truncate text-left text-xs font-extrabold text-white underline-offset-2 hover:underline sm:text-sm"
+            >
+              {cartCount} barang, {formatRupiah(cartSubtotal)}
+            </button>
             <button
               type="button"
               disabled={quickOrdering}

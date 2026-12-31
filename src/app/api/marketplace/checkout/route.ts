@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, recordAuditLog } from "@/lib/auth";
+import { appendOverlayOrder, getDemoOverlay } from "@/lib/demo-overlay";
 import {
   buildStoreOrderLedgerEntries,
   calculateSHUEstimate,
@@ -17,6 +18,14 @@ const checkoutSchema = z.object({
   paymentMethod: z.enum(["VA_BCA", "VA_MANDIRI", "VA_BRI", "QRIS"]).default("QRIS"),
   channel: z.enum(["B2C_ANGGOTA", "B2B_KONSOLIDASI"]).default("B2C_ANGGOTA"),
   recordedViaKtaQr: z.boolean().default(false),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().min(1),
+        quantity: z.number().int().min(1).max(500),
+      })
+    )
+    .optional(),
 });
 
 export async function POST(req: Request) {
@@ -51,10 +60,29 @@ export async function POST(req: Request) {
       });
     }
 
-    const cartItems = await prisma.cartItem.findMany({
+    let cartItems = await prisma.cartItem.findMany({
       where: { userId: session.user.id },
       include: { product: true },
     });
+
+    // Serverless fallback (Vercel /tmp isolation): if DB cart is empty, hydrate from validated client items!
+    if (cartItems.length === 0 && parsed.data.items && parsed.data.items.length > 0) {
+      const productIds = parsed.data.items.map((i) => i.productId);
+      const dbProducts = await prisma.product.findMany({
+        where: { id: { in: productIds } },
+      });
+      const productMap = new Map(dbProducts.map((p) => [p.id, p]));
+      cartItems = parsed.data.items
+        .filter((i) => productMap.has(i.productId))
+        .map((i) => ({
+          id: `req-${i.productId}`,
+          userId: session.user.id,
+          productId: i.productId,
+          quantity: i.quantity,
+          createdAt: new Date(),
+          product: productMap.get(i.productId)!,
+        }));
+    }
 
     if (cartItems.length === 0) {
       return NextResponse.json({ error: "Keranjang belanja Anda masih kosong." }, { status: 400 });
@@ -109,11 +137,13 @@ export async function POST(req: Request) {
       where: { email: "logistik.nusantara@kodrati.id" },
     });
 
-    // Sequential readable order number PSN-001, PSN-002... (matches Demo 1!)
-    const psnCount = await prisma.order.count({
-      where: { orderNumber: { startsWith: "PSN-" } },
-    });
-    const orderNumber = `PSN-${String(psnCount + 1).padStart(3, "0")}`;
+    // Sequential readable order number PSN-001, PSN-002... (checks both DB and overlay for Vercel!)
+    const [psnCount, overlay] = await Promise.all([
+      prisma.order.count({ where: { orderNumber: { startsWith: "PSN-" } } }),
+      getDemoOverlay(session.user.id),
+    ]);
+    const overlayPsnCount = overlay.orders.filter((o) => o.code.startsWith("PSN-")).length;
+    const orderNumber = `PSN-${String(Math.max(psnCount, overlayPsnCount) + 1).padStart(3, "0")}`;
     const waybillNumber = `SJ-${orderNumber}-${randomUUID().slice(0, 4).toUpperCase()}`;
     const txGroupId = `JRN-ORD-${randomUUID().slice(0, 8).toUpperCase()}`;
 
@@ -229,6 +259,20 @@ export async function POST(req: Request) {
       memberTransactionVolume: result.nextVolume,
       totalKoperasiTransactionVolume: SHU_BASELINE_EXAMPLE.totalKoperasiTransactionVolume,
       shuNetPool: SHU_BASELINE_EXAMPLE.shuNetPool,
+    });
+
+    const totalQty = cartItems.reduce((sum, i) => sum + i.quantity, 0);
+    await appendOverlayOrder(session.user.id, {
+      id: result.order.id,
+      code: orderNumber,
+      kind: "TOKO",
+      title: cartItems.map((i) => `${i.product.name} (×${i.quantity})`).join(", "),
+      compactMeta: `${totalQty} barang, Toko ${storeTier.charAt(0) + storeTier.slice(1).toLowerCase()}`,
+      subtotal,
+      amount: totalAmount,
+      statusLabel: "Pesanan",
+      storeTier,
+      createdAt: result.order.createdAt.toISOString(),
     });
 
     await recordAuditLog({
